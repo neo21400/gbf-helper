@@ -5,11 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="assets/vendor/fontawesome/css/font-awesome.min.css">
     <link rel="stylesheet" href="assets/vendor/inter/inter.css">
+    <link rel="stylesheet" href="assets/theme.css">
+    <script src="assets/theme.js"></script>
     <style>
 
         body {
-            background: #121212;
-            color: #e0e0e0;
+            background: var(--bg);
+            color: var(--text);
             font-family: 'Inter', sans-serif;
             margin: 0;
             padding: 16px;
@@ -19,12 +21,12 @@
         h1 {
             font-size: 14px;
             font-weight: 600;
-            color: #0288d1;
+            color: var(--accent);
             margin: 0 0 16px 0;
             text-align: center;
             text-transform: uppercase;
             letter-spacing: 1px;
-            border-bottom: 1px solid #222;
+            border-bottom: 1px solid var(--border-soft);
             padding-bottom: 8px;
         }
 
@@ -40,9 +42,9 @@
             align-items: center;
             justify-content: center;
             gap: 6px;
-            background: #1e1e1e;
-            border: 1px solid #2a2a2a;
-            color: #ccc;
+            background: var(--surface-3);
+            border: 1px solid var(--border);
+            color: var(--text-2);
             padding: 14px 6px;
             border-radius: 6px;
             font-size: 11px;
@@ -60,30 +62,30 @@
         }
 
         .menu-tile:hover {
-            background: #282828;
-            color: #fff;
-            border-color: #444;
+            background: var(--surface-4);
+            color: var(--text-hi);
+            border-color: var(--border-3);
         }
 
         .menu-tile i {
             font-size: 20px;
-            color: #888;
+            color: var(--text-4);
             transition: color 0.15s;
         }
 
         .menu-tile:hover i {
-            color: #0288d1;
+            color: var(--accent);
         }
 
         .sync-section {
             margin-top: 16px;
             padding-top: 12px;
-            border-top: 1px solid #222;
+            border-top: 1px solid var(--border-soft);
         }
 
         .sync-section h2 {
             font-size: 11px;
-            color: #888;
+            color: var(--text-4);
             margin: 0 0 8px 0;
             text-transform: uppercase;
             letter-spacing: 0.5px;
@@ -91,9 +93,9 @@
 
         .sync-input {
             width: 100%;
-            background: #1a1a1a;
-            border: 1px solid #333;
-            color: #ddd;
+            background: var(--surface-2);
+            border: 1px solid var(--border-2);
+            color: var(--text);
             padding: 6px 8px;
             border-radius: 4px;
             font-size: 11px;
@@ -103,7 +105,7 @@
 
         .sync-input:focus {
             outline: none;
-            border-color: #0288d1;
+            border-color: var(--accent);
         }
 
         .sync-row {
@@ -114,9 +116,9 @@
 
         .sync-btn {
             flex: 1;
-            background: #1e1e1e;
-            border: 1px solid #333;
-            color: #bbb;
+            background: var(--surface-3);
+            border: 1px solid var(--border-2);
+            color: var(--text-2);
             padding: 5px;
             border-radius: 4px;
             font-size: 11px;
@@ -125,14 +127,14 @@
         }
 
         .sync-btn:hover {
-            background: #2a2a2a;
-            color: #fff;
-            border-color: #555;
+            background: var(--surface-5);
+            color: var(--text-hi);
+            border-color: var(--border-4);
         }
 
         #sync-status {
             font-size: 10px;
-            color: #0288d1;
+            color: var(--accent);
             text-align: center;
             min-height: 12px;
             margin-top: 6px;
@@ -142,43 +144,64 @@
         .version-bar {
             display: flex;
             align-items: center;
-            justify-content: center;
+            justify-content: space-between;
             gap: 6px;
             margin-top: 16px;
             padding-top: 10px;
-            border-top: 1px solid #222;
+            border-top: 1px solid var(--border-soft);
             font-size: 10px;
-            color: #666;
+            color: var(--muted);
         }
 
         #btn-update {
             background: none;
             border: none;
             padding: 0;
-            color: #555;
+            color: var(--muted-2);
             font-size: 11px;
             line-height: 1;
             cursor: pointer;
             transition: color 0.15s;
         }
-        #btn-update:hover { color: #0288d1; }
-        #btn-update:disabled { cursor: default; color: #444; }
+        #btn-update:hover { color: var(--accent); }
+
+        /* Выбор темы. Кружок наполовину залит фоном темы, наполовину её
+           акцентом — иначе Midnight и Pitch по одному акценту не отличить */
+        .version-side { display: flex; align-items: center; gap: 6px; }
+
+        .theme-row { display: flex; gap: 5px; }
+        .theme-dot {
+            width: 14px;
+            height: 14px;
+            padding: 0;
+            border-radius: 50%;
+            border: 1px solid var(--border-2);
+            cursor: pointer;
+            transition: transform 0.12s, border-color 0.12s, box-shadow 0.12s;
+        }
+        .theme-dot:hover { transform: scale(1.15); border-color: var(--border-4); }
+        .theme-dot:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+        .theme-dot[aria-pressed="true"] {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 1px var(--accent);
+        }
+        #btn-update:disabled { cursor: default; color: var(--faint); }
 
         #update-status {
             display: block;
             margin-top: 5px;
             font-size: 10px;
             text-align: center;
-            color: #777;
+            color: var(--text-4);
         }
         /* Строка появляется только когда есть о чём сказать */
         #update-status[hidden] { display: none; }
         #update-status.available {
-            color: #0288d1;
+            color: var(--accent);
             cursor: pointer;
         }
         #update-status.available:hover { text-decoration: underline; }
-        #update-status.failed { color: #f08080; }
+        #update-status.failed { color: var(--danger-soft); }
     </style>
 </head>
 <body>
@@ -220,8 +243,12 @@
     </div>
 
     <div class="version-bar">
-        <button id="btn-update" title="Check for updates"><i class="fa fa-refresh"></i></button>
-        <span id="version-label"></span>
+        <!-- Кружки собирает popup.js из списка в assets/theme.js -->
+        <div class="theme-row" id="theme-row" role="group" aria-label="Theme"></div>
+        <div class="version-side">
+            <button id="btn-update" title="Check for updates"><i class="fa fa-refresh"></i></button>
+            <span id="version-label"></span>
+        </div>
     </div>
     <div id="update-status" hidden></div>
 

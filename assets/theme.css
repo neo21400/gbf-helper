@@ -1,0 +1,414 @@
+/* ── Палитра GBF Helper ───────────────────────────────────────────────────
+   Один набор переменных на все окна расширения: трекер лута, калькулятор
+   эвокеров, гача-трекер, меню на иконке и панель кликера. Тема ставится
+   атрибутом data-theme на <html> — этим занимается theme.js, он же держит
+   выбор в chrome.storage.sync.
+
+   Лестницы намеренно ровные: поверхности от фона к самой светлой панели,
+   границы от еле заметной до сильной, текст от заголовка до самого тусклого.
+   Каждая тема заполняет их своими значениями — из-за этого любой экран,
+   написанный через переменные, переезжает в новую тему без правок.
+
+   Midnight — то, что было до появления тем, значение в значение.
+
+   ВАЖНО: clicker/clicker.css сюда не относится. Он вставляется в страницу
+   игры, а не в окно расширения, и переменных там нет — цвета в нём literals
+   и должны такими остаться. */
+
+:root,
+:root[data-theme="midnight"] {
+  /* Поверхности: фон окна → вложенный фон → панели → ховер → кнопки */
+  --bg: #121212;
+  --bg-sunk: #161616;
+  --surface: #181818;
+  --surface-2: #1a1a1a;
+  --surface-3: #1e1e1e;
+  --surface-4: #222222;
+  --surface-5: #2a2a2a;
+  --surface-6: #333333;
+
+  /* Границы: от разделителя внутри панели до рамки активного элемента */
+  --border-soft: #222222;
+  --border: #2a2a2a;
+  --border-2: #333333;
+  --border-3: #444444;
+  --border-4: #555555;
+
+  /* Текст: заголовок → основной → подписи → самый тусклый */
+  --text-hi: #ffffff;
+  --text: #e0e0e0;
+  --text-2: #c8c8c8;
+  --text-3: #aaaaaa;
+  --text-4: #888888;
+  --muted: #666666;
+  --muted-2: #555555;
+  --faint: #444444;
+
+  --accent: #0288d1;
+  --accent-soft: #b3e5fc;
+  --accent-tint: rgba(2, 136, 209, .12);
+  --accent-tint-2: rgba(2, 136, 209, .2);
+
+  --gold: #f39c12;
+  --warn: #ff9800;
+  --dry: #b8860b;
+  --spark: #c9a84c;
+  --spark-tint: rgba(201, 168, 76, .08);
+
+  --ok: #4caf50;
+  --ok-soft: #6abf6e;
+  --ok-tint: rgba(76, 175, 80, .15);
+  --ok-bg: #1a2a1a;
+  --ok-bg-2: #1b5e20;
+  --ok-border: #2d4a2d;
+
+  --danger: #c62828;
+  --danger-strong: #f44336;
+  --danger-deep: #b71c1c;
+  --danger-soft: #ff8a80;
+  --danger-tint: rgba(183, 28, 28, .3);
+  --danger-tint-2: rgba(198, 40, 40, .2);
+
+  --warn-bg: #4a4327;
+  --info-bg: #1e3a5f;
+  --info-border: #2f5d90;
+  --bar: #3d5a80;
+
+  --shadow-1: rgba(0, 0, 0, .3);
+  --shadow-2: rgba(0, 0, 0, .55);
+  --shadow-3: rgba(0, 0, 0, .6);
+  --overlay: rgba(18, 18, 18, .85);
+  --overlay-2: rgba(18, 18, 18, .98);
+  --on-solid: #ffffff;
+  --hairline: rgba(255, 255, 255, .1);
+}
+
+/* Холодный сине-серый: те же светлоты, что у Midnight, но нейтрали уведены
+   в синий — на долгом фарме мягче для глаз, чем чистый графит */
+:root[data-theme="slate"] {
+  --bg: #12161d;
+  --bg-sunk: #161b24;
+  --surface: #171c25;
+  --surface-2: #1a1f29;
+  --surface-3: #1f2530;
+  --surface-4: #232a36;
+  --surface-5: #2b3340;
+  --surface-6: #3a4557;
+
+  --border-soft: #232a36;
+  --border: #2b3340;
+  --border-2: #3a4557;
+  --border-3: #47536a;
+  --border-4: #5c6879;
+
+  --text-hi: #f2f6fb;
+  --text: #dbe2ec;
+  --text-2: #c3ccd9;
+  --text-3: #aab5c4;
+  --text-4: #8792a3;
+  --muted: #6d7a8c;
+  --muted-2: #5c6879;
+  --faint: #4b5768;
+
+  --accent: #5aa9e6;
+  --accent-soft: #cfe6fb;
+  --accent-tint: rgba(90, 169, 230, .15);
+  --accent-tint-2: rgba(90, 169, 230, .24);
+
+  --gold: #e8b04b;
+  --warn: #eb9b3f;
+  --dry: #c08f3c;
+  --spark: #d3b169;
+  --spark-tint: rgba(211, 177, 105, .1);
+
+  --ok: #56c07a;
+  --ok-soft: #7ad195;
+  --ok-tint: rgba(86, 192, 122, .15);
+  --ok-bg: #17281f;
+  --ok-bg-2: #1e4a2c;
+  --ok-border: #2c4a38;
+
+  --danger: #cf5555;
+  --danger-strong: #e46b6b;
+  --danger-deep: #8f2f2f;
+  --danger-soft: #ffa8a8;
+  --danger-tint: rgba(160, 50, 50, .3);
+  --danger-tint-2: rgba(190, 70, 70, .2);
+
+  --warn-bg: #46402a;
+  --info-bg: #1d3350;
+  --info-border: #2f5580;
+  --bar: #4a6f9e;
+
+  --shadow-1: rgba(0, 0, 0, .3);
+  --shadow-2: rgba(0, 0, 0, .5);
+  --shadow-3: rgba(0, 0, 0, .55);
+  --overlay: rgba(18, 22, 29, .85);
+  --overlay-2: rgba(18, 22, 29, .98);
+  --on-solid: #ffffff;
+  --hairline: rgba(255, 255, 255, .09);
+}
+
+/* Тёмная зелень глубины. Бирюзовый акцент — тот же, что кликер рисует
+   поверх игры, так что подсветка шага и интерфейс наконец в одном цвете */
+:root[data-theme="abyss"] {
+  --bg: #0c1416;
+  --bg-sunk: #0f191c;
+  --surface: #101b1e;
+  --surface-2: #121e21;
+  --surface-3: #16252a;
+  --surface-4: #1a2c31;
+  --surface-5: #223b41;
+  --surface-6: #2d4c54;
+
+  --border-soft: #1a2c31;
+  --border: #223b41;
+  --border-2: #2d4c54;
+  --border-3: #396068;
+  --border-4: #47757c;
+
+  --text-hi: #eefaf7;
+  --text: #d7e5e4;
+  --text-2: #bccecc;
+  --text-3: #a9c0be;
+  --text-4: #7e9997;
+  --muted: #6a8483;
+  --muted-2: #56706f;
+  --faint: #47605f;
+
+  --accent: #2bb98c;
+  --accent-soft: #a8ecd3;
+  --accent-tint: rgba(43, 185, 140, .15);
+  --accent-tint-2: rgba(43, 185, 140, .24);
+
+  --gold: #d8a54a;
+  --warn: #dd9440;
+  --dry: #b0883a;
+  --spark: #c9a84c;
+  --spark-tint: rgba(201, 168, 76, .1);
+
+  --ok: #3fbf80;
+  --ok-soft: #6fd3a0;
+  --ok-tint: rgba(63, 191, 128, .15);
+  --ok-bg: #10241c;
+  --ok-bg-2: #16442f;
+  --ok-border: #24473a;
+
+  --danger: #c85a52;
+  --danger-strong: #e07068;
+  --danger-deep: #8a3630;
+  --danger-soft: #ffaba4;
+  --danger-tint: rgba(150, 55, 48, .3);
+  --danger-tint-2: rgba(180, 75, 68, .2);
+
+  --warn-bg: #40402a;
+  --info-bg: #143440;
+  --info-border: #235a68;
+  --bar: #3a7a86;
+
+  --shadow-1: rgba(0, 0, 0, .35);
+  --shadow-2: rgba(0, 0, 0, .55);
+  --shadow-3: rgba(0, 0, 0, .6);
+  --overlay: rgba(12, 20, 22, .85);
+  --overlay-2: rgba(12, 20, 22, .98);
+  --on-solid: #ffffff;
+  --hairline: rgba(255, 255, 255, .08);
+}
+
+/* Чистый чёрный для OLED: фон окна ровно #000, лестница начинается от него */
+:root[data-theme="pitch"] {
+  --bg: #000000;
+  --bg-sunk: #050505;
+  --surface: #070707;
+  --surface-2: #0a0a0a;
+  --surface-3: #101010;
+  --surface-4: #161616;
+  --surface-5: #232323;
+  --surface-6: #313131;
+
+  --border-soft: #161616;
+  --border: #232323;
+  --border-2: #313131;
+  --border-3: #414141;
+  --border-4: #545454;
+
+  --text-hi: #ffffff;
+  --text: #ececec;
+  --text-2: #cfcfcf;
+  --text-3: #b0b0b0;
+  --text-4: #949494;
+  --muted: #707070;
+  --muted-2: #5e5e5e;
+  --faint: #4a4a4a;
+
+  --accent: #29a9e0;
+  --accent-soft: #bfe9ff;
+  --accent-tint: rgba(41, 169, 224, .16);
+  --accent-tint-2: rgba(41, 169, 224, .26);
+
+  --gold: #f0a828;
+  --warn: #ff9800;
+  --dry: #bf8f1c;
+  --spark: #d4ac4a;
+  --spark-tint: rgba(212, 172, 74, .1);
+
+  --ok: #4caf50;
+  --ok-soft: #6abf6e;
+  --ok-tint: rgba(76, 175, 80, .16);
+  --ok-bg: #0d1a0d;
+  --ok-bg-2: #12451a;
+  --ok-border: #26432a;
+
+  --danger: #d13a3a;
+  --danger-strong: #f44336;
+  --danger-deep: #8f1717;
+  --danger-soft: #ff8a80;
+  --danger-tint: rgba(183, 28, 28, .32);
+  --danger-tint-2: rgba(198, 40, 40, .22);
+
+  --warn-bg: #3d3720;
+  --info-bg: #10283f;
+  --info-border: #2a5580;
+  --bar: #35618f;
+
+  --shadow-1: rgba(0, 0, 0, .5);
+  --shadow-2: rgba(0, 0, 0, .7);
+  --shadow-3: rgba(0, 0, 0, .75);
+  --overlay: rgba(0, 0, 0, .88);
+  --overlay-2: rgba(0, 0, 0, .98);
+  --on-solid: #ffffff;
+  --hairline: rgba(255, 255, 255, .12);
+}
+
+/* Тёмный фиолет и аметист — ближе к палитре самой игры, чем нейтральный серый */
+:root[data-theme="grimoire"] {
+  --bg: #14111c;
+  --bg-sunk: #181322;
+  --surface: #1a1624;
+  --surface-2: #1d1828;
+  --surface-3: #231d30;
+  --surface-4: #2a2338;
+  --surface-5: #372e49;
+  --surface-6: #493d60;
+
+  --border-soft: #2a2338;
+  --border: #372e49;
+  --border-2: #493d60;
+  --border-3: #574a70;
+  --border-4: #695b85;
+
+  --text-hi: #f6f2ff;
+  --text: #e2dcee;
+  --text-2: #cbc2dd;
+  --text-3: #b1a7c6;
+  --text-4: #918aa6;
+  --muted: #756d8d;
+  --muted-2: #665e7c;
+  --faint: #574f6d;
+
+  --accent: #a583f0;
+  --accent-soft: #ded0ff;
+  --accent-tint: rgba(165, 131, 240, .16);
+  --accent-tint-2: rgba(165, 131, 240, .26);
+
+  --gold: #e0b357;
+  --warn: #e09a45;
+  --dry: #b58c3c;
+  --spark: #cfa95e;
+  --spark-tint: rgba(207, 169, 94, .1);
+
+  --ok: #5cbf85;
+  --ok-soft: #82d3a2;
+  --ok-tint: rgba(92, 191, 133, .15);
+  --ok-bg: #182a20;
+  --ok-bg-2: #1f4a30;
+  --ok-border: #2f4a39;
+
+  --danger: #cc5b6e;
+  --danger-strong: #e5707f;
+  --danger-deep: #8a2f42;
+  --danger-soft: #ffa9b6;
+  --danger-tint: rgba(160, 50, 70, .3);
+  --danger-tint-2: rgba(190, 70, 90, .2);
+
+  --warn-bg: #45402a;
+  --info-bg: #23294d;
+  --info-border: #3d4680;
+  --bar: #6a5ca8;
+
+  --shadow-1: rgba(0, 0, 0, .35);
+  --shadow-2: rgba(0, 0, 0, .55);
+  --shadow-3: rgba(0, 0, 0, .6);
+  --overlay: rgba(20, 17, 28, .85);
+  --overlay-2: rgba(20, 17, 28, .98);
+  --on-solid: #ffffff;
+  --hairline: rgba(255, 255, 255, .09);
+}
+
+/* Светлая. Лестницы не инвертированы, а собраны заново: у текста и границ
+   на белом свои шаги, и «самый тусклый текст» тут не светлее фона, а темнее.
+   Всё, что в тёмных темах было светлым текстом на тёмном (--text-hi,
+   --accent-soft, --danger-soft), здесь наоборот — тёмное на светлом. */
+:root[data-theme="daylight"] {
+  --bg: #f3f5f8;
+  --bg-sunk: #eef1f5;
+  --surface: #ffffff;
+  --surface-2: #f8fafc;
+  --surface-3: #eef1f5;
+  --surface-4: #e9edf2;
+  --surface-5: #dfe5ec;
+  --surface-6: #ccd5df;
+
+  --border-soft: #e6eaf0;
+  --border: #dde3ea;
+  --border-2: #ccd5df;
+  --border-3: #b6c1ce;
+  --border-4: #9aa7b6;
+
+  --text-hi: #0f151d;
+  --text: #1a2029;
+  --text-2: #313b47;
+  --text-3: #4a5561;
+  --text-4: #5f6b7a;
+  --muted: #77828f;
+  --muted-2: #8a95a2;
+  --faint: #a3adb8;
+
+  --accent: #0277bd;
+  --accent-soft: #01579b;
+  --accent-tint: rgba(2, 119, 189, .1);
+  --accent-tint-2: rgba(2, 119, 189, .18);
+
+  --gold: #c77f0a;
+  --warn: #d1720b;
+  --dry: #a3701d;
+  --spark: #a8842c;
+  --spark-tint: rgba(168, 132, 44, .1);
+
+  --ok: #2e8b46;
+  --ok-soft: #38a055;
+  --ok-tint: rgba(46, 139, 70, .12);
+  --ok-bg: #eaf5ed;
+  --ok-bg-2: #8fd3a5;
+  --ok-border: #b6d8c0;
+
+  --danger: #c62828;
+  --danger-strong: #d93a3a;
+  --danger-deep: #a01f1f;
+  --danger-soft: #b03030;
+  --danger-tint: rgba(198, 40, 40, .12);
+  --danger-tint-2: rgba(198, 40, 40, .1);
+
+  --warn-bg: #f0e6c8;
+  --info-bg: #e3eefa;
+  --info-border: #a9c8e8;
+  --bar: #6d94c4;
+
+  --shadow-1: rgba(16, 24, 40, .08);
+  --shadow-2: rgba(16, 24, 40, .12);
+  --shadow-3: rgba(16, 24, 40, .16);
+  --overlay: rgba(243, 245, 248, .88);
+  --overlay-2: rgba(243, 245, 248, .98);
+  --on-solid: #ffffff;
+  --hairline: rgba(0, 0, 0, .08);
+}

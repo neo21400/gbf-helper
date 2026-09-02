@@ -641,7 +641,7 @@ function buildStepSection(unitKey, stepData) {
 
   if (grid.children.length === 0) {
     const done = document.createElement('div');
-    done.style.cssText = 'color:#4caf50; font-size:12px; padding:4px 0;';
+    done.style.cssText = 'color:var(--ok); font-size:12px; padding:4px 0;';
     done.textContent = '✓ All completed';
     section.appendChild(done);
   }

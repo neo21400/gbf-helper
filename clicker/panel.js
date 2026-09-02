@@ -105,8 +105,8 @@ function updateVizBtn() {
     const btn = document.getElementById('btn-viz');
     if (!el || !btn) return;
     el.textContent = vizEnabled ? 'ON' : 'OFF';
-    btn.style.background = vizEnabled ? '#1a3a1a' : '#1a2a1a';
-    btn.style.borderColor = vizEnabled ? '#4caf50' : '#2d4a2d';
+    btn.style.background = vizEnabled ? 'var(--ok-bg-2)' : 'var(--ok-bg)';
+    btn.style.borderColor = vizEnabled ? 'var(--ok)' : 'var(--ok-border)';
 }
 
 // Получаем координаты клика от background и отображаем в панели
@@ -142,7 +142,7 @@ function initPanel() {
             if (btnPause) {
                 btnPause.style.display = 'block';
                 btnPause.textContent = isPaused ? '▶' : '⏸';
-                btnPause.style.background = isPaused ? '#4caf50' : '#f57c00';
+                btnPause.style.background = isPaused ? 'var(--ok)' : 'var(--warn)';
             }
         } else {
             if (btnPause) btnPause.style.display = 'none';
@@ -170,7 +170,7 @@ function renderSteps() {
     const isMini = document.body.classList.contains('mini');
 
     if (steps.length === 0) {
-        stepsList.innerHTML = '<div style="padding: 20px; text-align: center; color: #555; font-size: 12px;">No steps recorded</div>';
+        stepsList.innerHTML = '<div style="padding: 20px; text-align: center; color: var(--muted-2); font-size: 12px;">No steps recorded</div>';
         return;
     }
 
@@ -191,18 +191,31 @@ function renderSteps() {
             label.style.cssText = 'overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; margin-right: 5px;';
 
             const num = document.createElement('span');
-            num.style.color = '#888';
+            num.style.color = 'var(--text-4)';
             num.textContent = `${index + 1}.`;
 
             const actionName = step.action === 'back' ? '⏮ BACK' : (step.selector ?? '');
             label.append(num, ' ', actionName);
+
+            // Отметка «отсюда начинается выход из боя». Если бой кончится
+            // раньше ротации — бонусный моб умер на втором шаге, — кликер
+            // прыгнет сюда вместо того, чтобы биться в кнопки боя, которых
+            // на экране результата уже нет.
+            const exit = document.createElement('button');
+            exit.className = 'btn-exit-step' + (step.isExit ? ' on' : '');
+            exit.dataset.index = index;
+            exit.textContent = '⚑';
+            exit.title = step.isExit
+                ? 'Выход из боя — сюда кликер прыгнет, если бой кончится раньше. Нажми, чтобы снять'
+                : 'Отметить шаг началом выхода из боя';
 
             const del = document.createElement('button');
             del.className = 'btn-delete-step';
             del.dataset.index = index;
             del.textContent = '✕';
 
-            div.append(label, del);
+            if (step.isExit) div.classList.add('is-exit-step');
+            div.append(label, exit, del);
         }
         stepsList.appendChild(div);
     });
@@ -252,6 +265,12 @@ chrome.runtime.onMessage.addListener((msg) => {
         case 'NEED_RECOVERY':
             setStatus('⚠ Out of AP!', 'captcha');
             break;
+
+        case 'BATTLE_ENDED_EARLY':
+            // Прогон не прерывается, просто счётчик шагов прыгнет вперёд —
+            // без этой строки скачок выглядит как сбой
+            setStatus('Battle ended early → exit', 'playing');
+            break;
     }
 });
 
@@ -277,7 +296,7 @@ btnPlay.addEventListener('click', () => {
         if (btnPause) {
             btnPause.style.display = 'block';
             btnPause.textContent = '⏸';
-            btnPause.style.background = '#f57c00';
+            btnPause.style.background = 'var(--warn)';
         }
         const count = parseInt(repeatInput.value) || 1;
         totalRepsText.textContent = count;
@@ -295,17 +314,29 @@ if (btnPause) {
     btnPause.addEventListener('click', () => {
         isPaused = !isPaused;
         btnPause.textContent = isPaused ? '▶' : '⏸';
-        btnPause.style.background = isPaused ? '#4caf50' : '#f57c00';
+        btnPause.style.background = isPaused ? 'var(--ok)' : 'var(--warn)';
         sendToBackground({ type: isPaused ? 'PAUSE_PLAY' : 'RESUME_PLAY' });
         setStatus(isPaused ? 'Paused' : 'Playing...', isPaused ? 'idle' : 'playing');
     });
 }
 
-// Удаление шагов
+// Удаление шагов и отметка выхода из боя
 stepsList.addEventListener('click', (e) => {
     if (e.target.classList.contains('btn-delete-step')) {
         const index = parseInt(e.target.dataset.index);
         steps.splice(index, 1);
+        renderSteps();
+        chrome.runtime.sendMessage({ from: 'panel', type: 'UPDATE_STATE_STEPS', steps, settings: getCurrentJitterSettings() });
+        return;
+    }
+
+    if (e.target.classList.contains('btn-exit-step')) {
+        const index = parseInt(e.target.dataset.index);
+        const wasOn = !!steps[index]?.isExit;
+        // Точка выхода одна на паттерн: прыгать можно только в одно место,
+        // и держать список кандидатов не из чего
+        steps.forEach((s) => { if (s) delete s.isExit; });
+        if (!wasOn && steps[index]) steps[index].isExit = true;
         renderSteps();
         chrome.runtime.sendMessage({ from: 'panel', type: 'UPDATE_STATE_STEPS', steps, settings: getCurrentJitterSettings() });
     }

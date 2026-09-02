@@ -378,7 +378,7 @@ window.onload = async (e) => {
             header.className = "favorite-raid-header";
             const displayName = customNames[favId] ? customNames[favId] : (raidIDs[favId] || favId);
             const totalKills = raidData[favId] ? Object.keys(raidData[favId]).filter(k => k !== 'name').length : 0;
-            header.innerHTML = `<span>${esc(displayName)}</span><span style="color:#666;font-weight:400;">Kills: <span style="color:#0288d1">${esc(totalKills)}</span></span>`;
+            header.innerHTML = `<span>${esc(displayName)}</span><span style="color:var(--muted);font-weight:400;">Kills: <span style="color:var(--accent)">${esc(totalKills)}</span></span>`;
             card.appendChild(header);
 
             const body = document.createElement("div");
@@ -386,7 +386,7 @@ window.onload = async (e) => {
             
             if (!raidData[favId] || totalKills < 1) {
                 const emptyMsg = document.createElement("div");
-                emptyMsg.style.color = "#444";
+                emptyMsg.style.color = "var(--faint)";
                 emptyMsg.style.fontSize = "12px";
                 emptyMsg.textContent = "No data recorded.";
                 body.appendChild(emptyMsg);

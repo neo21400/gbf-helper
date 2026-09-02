@@ -6,12 +6,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="assets/vendor/fontawesome/css/font-awesome.min.css">
     <link rel="stylesheet" href="assets/vendor/inter/inter.css">
+    <link rel="stylesheet" href="assets/theme.css">
+    <script src="assets/theme.js"></script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
 
         body {
-            background: #121212;
-            color: #e0e0e0;
+            background: var(--bg);
+            color: var(--text);
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
             font-size: 12px;
             display: flex;
@@ -23,8 +25,8 @@
         #sidebar {
             width: 145px;
             min-width: 145px;
-            background: #1a1a1a;
-            border-right: 1px solid #2a2a2a;
+            background: var(--surface-2);
+            border-right: 1px solid var(--border);
             overflow-y: auto;
             overflow-x: hidden;
             display: flex;
@@ -32,17 +34,17 @@
         }
 
         #sidebar::-webkit-scrollbar { width: 4px; }
-        #sidebar::-webkit-scrollbar-track { background: #1a1a1a; }
-        #sidebar::-webkit-scrollbar-thumb { background: #333; border-radius: 2px; }
+        #sidebar::-webkit-scrollbar-track { background: var(--surface-2); }
+        #sidebar::-webkit-scrollbar-thumb { background: var(--surface-6); border-radius: 2px; }
 
         .sidebar-header {
             padding: 10px 10px 6px;
             font-size: 10px;
             font-weight: 600;
-            color: #0288d1;
+            color: var(--accent);
             text-transform: uppercase;
             letter-spacing: 0.8px;
-            border-bottom: 1px solid #222;
+            border-bottom: 1px solid var(--border-soft);
         }
 
         /* Category toggle */
@@ -50,7 +52,7 @@
             width: 100%;
             background: none;
             border: none;
-            color: #aaa;
+            color: var(--text-3);
             font-size: 11px;
             font-family: inherit;
             padding: 7px 10px;
@@ -61,22 +63,22 @@
             gap: 6px;
             transition: color 0.15s, background 0.15s;
         }
-        .cat-btn:hover { background: #222; color: #ddd; }
+        .cat-btn:hover { background: var(--surface-4); color: var(--text); }
         .cat-btn .arrow {
             font-size: 9px;
             transition: transform 0.2s;
-            color: #555;
+            color: var(--muted-2);
             flex-shrink: 0;
         }
-        .cat-btn.open .arrow { transform: rotate(90deg); color: #0288d1; }
-        .cat-btn.open { color: #ddd; }
+        .cat-btn.open .arrow { transform: rotate(90deg); color: var(--accent); }
+        .cat-btn.open { color: var(--text); }
 
-        .cat-group { border-bottom: 1px solid #1f1f1f; }
+        .cat-group { border-bottom: 1px solid var(--border-soft); }
 
         /* Sub-items container */
         .cat-children {
             display: none;
-            background: #161616;
+            background: var(--bg-sunk);
         }
         .cat-children.visible { display: block; }
 
@@ -85,7 +87,7 @@
             width: 100%;
             background: none;
             border: none;
-            color: #999;
+            color: var(--text-3);
             font-size: 11px;
             font-family: inherit;
             padding: 6px 10px 6px 22px;
@@ -94,11 +96,11 @@
             transition: background 0.15s, color 0.15s;
             border-left: 2px solid transparent;
         }
-        .raid-btn:hover { background: #1e1e1e; color: #ddd; }
+        .raid-btn:hover { background: var(--surface-3); color: var(--text); }
         .raid-btn.active {
-            background: rgba(2,136,209,0.12);
-            color: #b3e5fc;
-            border-left-color: #0288d1;
+            background: var(--accent-tint);
+            color: var(--accent-soft);
+            border-left-color: var(--accent);
         }
 
         /* Nested sub-category */
@@ -106,7 +108,7 @@
             width: 100%;
             background: none;
             border: none;
-            color: #777;
+            color: var(--text-4);
             font-size: 10px;
             font-family: inherit;
             padding: 5px 10px 5px 16px;
@@ -117,8 +119,8 @@
             gap: 5px;
             transition: color 0.15s;
         }
-        .sub-cat-btn:hover { color: #bbb; }
-        .sub-cat-btn .arrow { font-size: 8px; transition: transform 0.2s; color: #444; }
+        .sub-cat-btn:hover { color: var(--text-2); }
+        .sub-cat-btn .arrow { font-size: 8px; transition: transform 0.2s; color: var(--faint); }
         .sub-cat-btn.open .arrow { transform: rotate(90deg); }
 
         .sub-cat-children { display: none; }
@@ -135,8 +137,8 @@
 
         #raid-header {
             padding: 10px 14px 8px;
-            border-bottom: 1px solid #222;
-            background: #181818;
+            border-bottom: 1px solid var(--border-soft);
+            background: var(--surface);
             display: flex;
             align-items: center;
             gap: 8px;
@@ -146,34 +148,34 @@
         #raid-title {
             font-size: 14px;
             font-weight: 600;
-            color: #fff;
+            color: var(--text-hi);
             flex: 1;
         }
 
         #btn-fav {
             background: none;
             border: none;
-            color: #555;
+            color: var(--muted-2);
             cursor: pointer;
             font-size: 14px;
             padding: 2px 4px;
             border-radius: 3px;
             transition: color 0.15s, background 0.15s;
         }
-        #btn-fav:hover { color: #f39c12; background: #2a2a2a; }
-        #btn-fav.active { color: #f39c12; }
+        #btn-fav:hover { color: var(--gold); background: var(--surface-5); }
+        #btn-fav.active { color: var(--gold); }
 
         #btn-rename {
             background: none;
             border: none;
-            color: #555;
+            color: var(--muted-2);
             cursor: pointer;
             font-size: 13px;
             padding: 2px 4px;
             border-radius: 3px;
             transition: color 0.15s, background 0.15s;
         }
-        #btn-rename:hover { color: #aaa; background: #2a2a2a; }
+        #btn-rename:hover { color: var(--text-3); background: var(--surface-5); }
 
         /* Pin rows */
         #pin-area {
@@ -182,8 +184,8 @@
             flex-direction: column;
             gap: 4px;
             flex-shrink: 0;
-            background: #181818;
-            border-bottom: 1px solid #1e1e1e;
+            background: var(--surface);
+            border-bottom: 1px solid var(--border-soft);
         }
         .pin-row {
             display: flex;
@@ -195,29 +197,32 @@
             display: flex;
             align-items: center;
             gap: 4px;
-            background: #242424;
-            border: 1px solid #333;
+            background: var(--surface-4);
+            border: 1px solid var(--border-2);
             border-radius: 4px;
             padding: 2px 6px;
             font-size: 11px;
-            color: #ccc;
+            color: var(--text-2);
             cursor: context-menu;
         }
-        .pin-item:hover { border-color: #555; }
+        .pin-item:hover { border-color: var(--border-4); }
         .pin-item img { width: 20px; height: 20px; border-radius: 2px; }
-        .pin-item .pin-count { color: #ccc; }
-        /* Сколько сундуков того типа, откуда предмет падает, прошло с последнего дропа */
+        .pin-item .pin-count { color: var(--text-2); }
+        /* Сколько сундуков того типа, откуда предмет падает, прошло с последнего дропа.
+           Ступень --muted-2 тут не годится: на плашке пина это 2.1:1, а число
+           читают на ходу между боями. --text-4 даёт 4.5:1 и остаётся заметно
+           тусклее самого счётчика рядом */
         .pin-item .pin-since {
             display: inline-flex;
             align-items: center;
             gap: 3px;
-            color: #555;
-            font-size: 10px;
+            color: var(--text-4);
+            font-size: 11px;
         }
-        .pin-item .pin-since img { width: 11px; height: 11px; border-radius: 0; opacity: 0.7; }
-        .pin-item.pin-dry .pin-since { color: #b8860b; }
+        .pin-item .pin-since img { width: 11px; height: 11px; border-radius: 0; opacity: 0.85; }
+        .pin-item.pin-dry .pin-since { color: var(--dry); }
         .pin-item.pin-empty { border-style: dashed; }
-        .pin-item.pin-empty .pin-count { color: #666; }
+        .pin-item.pin-empty .pin-count { color: var(--muted); }
         .pin-item.pin-empty img { opacity: 0.45; }
 
         /* Пины внутри карточки рейда во вкладке Favorites */
@@ -234,44 +239,44 @@
             display: flex;
             gap: 6px;
             flex-shrink: 0;
-            border-bottom: 1px solid #1e1e1e;
-            background: #181818;
+            border-bottom: 1px solid var(--border-soft);
+            background: var(--surface);
         }
 
         .action-btn {
             padding: 4px 12px;
-            border: 1px solid #333;
+            border: 1px solid var(--border-2);
             border-radius: 4px;
-            background: #222;
-            color: #aaa;
+            background: var(--surface-4);
+            color: var(--text-3);
             font-size: 11px;
             font-family: inherit;
             cursor: pointer;
             transition: background 0.15s, color 0.15s, border-color 0.15s;
         }
-        .action-btn:hover { background: #2c2c2c; color: #ddd; border-color: #444; }
-        .action-btn.danger:hover { background: rgba(183,28,28,0.3); color: #ff8a80; border-color: #c62828; }
+        .action-btn:hover { background: var(--surface-5); color: var(--text); border-color: var(--border-3); }
+        .action-btn.danger:hover { background: var(--danger-tint); color: var(--danger-soft); border-color: var(--danger); }
 
         /* Отладка — временный блок, живёт под списком лута */
         #debug-bar {
             flex-shrink: 0;
             padding: 8px 14px;
-            border-top: 1px solid #1e1e1e;
-            background: #181818;
+            border-top: 1px solid var(--border-soft);
+            background: var(--surface);
         }
         #debug-toggle {
             background: none;
             border: none;
             padding: 0;
-            color: #555;
+            color: var(--muted-2);
             font-size: 11px;
             font-family: inherit;
             cursor: pointer;
         }
-        #debug-toggle:hover { color: #888; }
+        #debug-toggle:hover { color: var(--text-4); }
         #debug-body { margin-top: 8px; }
         .debug-hint {
-            color: #666;
+            color: var(--muted);
             font-size: 11px;
             line-height: 1.5;
             margin: 0 0 8px;
@@ -287,42 +292,42 @@
             align-items: center;
             gap: 6px;
             cursor: pointer;
-            color: #aaa;
+            color: var(--text-3);
             font-size: 11px;
         }
-        .debug-check input { accent-color: #0288d1; width: 14px; height: 14px; }
-        #debug-stats { color: #666; font-size: 11px; }
+        .debug-check input { accent-color: var(--accent); width: 14px; height: 14px; }
+        #debug-stats { color: var(--muted); font-size: 11px; }
 
         /* Бэкафилл лута из истории боёв */
         #backfill-bar {
             flex-shrink: 0;
             padding: 8px 14px;
-            border-top: 1px solid #1e1e1e;
-            background: #181818;
+            border-top: 1px solid var(--border-soft);
+            background: var(--surface);
         }
         #backfill-toggle {
             background: none;
             border: none;
             padding: 0;
-            color: #555;
+            color: var(--muted-2);
             font-size: 11px;
             font-family: inherit;
             cursor: pointer;
         }
-        #backfill-toggle:hover { color: #888; }
+        #backfill-toggle:hover { color: var(--text-4); }
         #backfill-body { margin-top: 8px; }
-        #backfill-status { color: #666; font-size: 11px; margin-top: 6px; }
+        #backfill-status { color: var(--muted); font-size: 11px; margin-top: 6px; }
         #backfill-progress { margin-top: 8px; }
         #backfill-progress-track {
             height: 4px;
             border-radius: 2px;
-            background: #262626;
+            background: var(--surface-4);
             overflow: hidden;
         }
         #backfill-progress-fill {
             height: 100%;
             width: 0;
-            background: #0288d1;
+            background: var(--accent);
             border-radius: 2px;
             transition: width 0.2s;
         }
@@ -338,7 +343,7 @@
         #backfill-progress-label {
             display: block;
             margin-top: 5px;
-            color: #666;
+            color: var(--muted);
             font-size: 11px;
         }
         .backfill-group-list { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
@@ -348,16 +353,16 @@
             gap: 8px;
             flex-wrap: wrap;
             padding: 6px 8px;
-            border: 1px solid #2a2a2a;
+            border: 1px solid var(--border);
             border-radius: 4px;
-            background: #1c1c1c;
+            background: var(--surface-2);
         }
-        .backfill-group-name { color: #ccc; font-size: 11px; flex: 1 1 160px; }
-        .backfill-group-count { color: #666; font-size: 11px; }
+        .backfill-group-name { color: var(--text-2); font-size: 11px; flex: 1 1 160px; }
+        .backfill-group-count { color: var(--muted); font-size: 11px; }
         .backfill-group select {
-            background: #222;
-            color: #ccc;
-            border: 1px solid #333;
+            background: var(--surface-4);
+            color: var(--text-2);
+            border: 1px solid var(--border-2);
             border-radius: 4px;
             font-size: 11px;
             font-family: inherit;
@@ -371,12 +376,12 @@
             padding: 10px 14px;
         }
         #loot-content::-webkit-scrollbar { width: 5px; }
-        #loot-content::-webkit-scrollbar-track { background: #121212; }
-        #loot-content::-webkit-scrollbar-thumb { background: #2a2a2a; border-radius: 3px; }
-        #loot-content::-webkit-scrollbar-thumb:hover { background: #3a3a3a; }
+        #loot-content::-webkit-scrollbar-track { background: var(--bg); }
+        #loot-content::-webkit-scrollbar-thumb { background: var(--surface-5); border-radius: 3px; }
+        #loot-content::-webkit-scrollbar-thumb:hover { background: var(--surface-6); }
 
         #no-loot-msg {
-            color: #444;
+            color: var(--faint);
             font-size: 13px;
             text-align: center;
             margin-top: 30px;
@@ -400,24 +405,24 @@
         .kill-count {
             margin-bottom: 10px;
             font-size: 11px;
-            color: #666;
+            color: var(--muted);
             font-weight: 500;
         }
-        .kill-count span { color: #0288d1; font-size: 13px; }
+        .kill-count span { color: var(--accent); font-size: 13px; }
 
         /* Loot section */
         .favorite-raid-card {
-            background: #181818;
-            border: 1px solid #2a2a2a;
+            background: var(--surface);
+            border: 1px solid var(--border);
             border-radius: 6px;
             overflow: hidden;
         }
         .favorite-raid-header {
-            background: #222;
+            background: var(--surface-4);
             padding: 8px 14px;
             font-size: 13px;
             font-weight: 600;
-            border-bottom: 1px solid #2a2a2a;
+            border-bottom: 1px solid var(--border);
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -435,7 +440,7 @@
             font-weight: 600;
             text-transform: uppercase;
             letter-spacing: 0.6px;
-            color: #555;
+            color: var(--muted-2);
             margin-bottom: 6px;
             display: flex;
             align-items: center;
@@ -443,17 +448,17 @@
             cursor: pointer;
             user-select: none;
         }
-        .loot-section-title:hover { color: #888; }
+        .loot-section-title:hover { color: var(--text-4); }
         .loot-section-title::after {
             content: '';
             flex: 1;
             height: 1px;
-            background: #222;
+            background: var(--surface-4);
         }
         .loot-section-title .count-badge {
             font-size: 10px;
-            background: rgba(2,136,209,0.1);
-            color: #0288d1;
+            background: var(--accent-tint);
+            color: var(--accent);
             border-radius: 10px;
             padding: 1px 6px;
             text-transform: none;
@@ -462,7 +467,7 @@
         }
         .loot-section-title .section-collapse-arrow {
             font-size: 9px;
-            color: #555;
+            color: var(--muted-2);
             transition: transform 0.2s;
             flex-shrink: 0;
         }
@@ -483,7 +488,7 @@
             transition: background 0.1s;
             cursor: default;
         }
-        .item-row:hover { background: #1a1a1a; }
+        .item-row:hover { background: var(--surface-2); }
         .item-row.has-details { cursor: pointer; }
 
         .item-img {
@@ -496,28 +501,28 @@
 
         .item-name {
             flex: 1;
-            color: #bbb;
+            color: var(--text-2);
             font-size: 11px;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
         }
 
-        .item-count { color: #aaa; font-size: 11px; min-width: 40px; text-align: right; }
+        .item-count { color: var(--text-3); font-size: 11px; min-width: 40px; text-align: right; }
         .item-pct {
             font-size: 10px;
-            color: #555;
+            color: var(--muted-2);
             min-width: 40px;
             text-align: right;
         }
 
-        .item-expand { color: #444; font-size: 10px; transition: transform 0.2s; margin-left: 2px; }
+        .item-expand { color: var(--faint); font-size: 10px; transition: transform 0.2s; margin-left: 2px; }
         .item-row.open .item-expand { transform: rotate(90deg); }
 
         .item-details {
             display: none;
-            background: #161616;
-            border-left: 2px solid #2a2a2a;
+            background: var(--bg-sunk);
+            border-left: 2px solid var(--border);
             margin: 0 6px 4px 44px;
             padding: 4px 8px;
             border-radius: 0 4px 4px 0;
@@ -527,7 +532,7 @@
             display: flex;
             justify-content: space-between;
             font-size: 10px;
-            color: #666;
+            color: var(--muted);
             padding: 1px 0;
         }
 
@@ -537,25 +542,25 @@
             max-height: 220px;
             overflow-y: auto;
         }
-        .drop-history-head { color: #999; }
+        .drop-history-head { color: var(--text-3); }
         .gap-row span:first-child { white-space: nowrap; }
         .gap-track {
             flex: 0 0 45%;
             align-self: center;
             height: 4px;
             margin-left: 8px;
-            background: #202020;
+            background: var(--surface-3);
             border-radius: 2px;
             overflow: hidden;
         }
-        .gap-bar { display: block; height: 100%; background: #3d5a80; }
-        .gap-bar-dry { background: #b8860b; }
-        .gap-row.gap-dry span:first-child { color: #b8860b; }
-        .gap-more { color: #444; font-style: italic; }
+        .gap-bar { display: block; height: 100%; background: var(--bar); }
+        .gap-bar-dry { background: var(--dry); }
+        .gap-row.gap-dry span:first-child { color: var(--dry); }
+        .gap-more { color: var(--faint); font-style: italic; }
         .drop-history + .detail-sizes {
             margin-top: 4px;
             padding-top: 4px;
-            border-top: 1px solid #262626;
+            border-top: 1px solid var(--border);
         }
 
         #drop-history-popup {
@@ -565,28 +570,28 @@
             max-height: 320px;
             overflow-y: auto;
             padding: 8px 10px;
-            background: #1e1e1e;
-            border: 1px solid #333;
+            background: var(--surface-3);
+            border: 1px solid var(--border-2);
             border-radius: 6px;
-            box-shadow: 0 4px 20px rgba(0,0,0,0.6);
+            box-shadow: 0 4px 20px var(--shadow-3);
             z-index: 9999;
         }
         #drop-history-popup .popup-title {
-            color: #ccc;
+            color: var(--text-2);
             font-size: 11px;
             margin-bottom: 6px;
             padding-bottom: 4px;
-            border-bottom: 1px solid #2a2a2a;
+            border-bottom: 1px solid var(--border);
         }
 
         /* Context menu */
         #pin-item-menu {
             display: none;
             position: fixed;
-            background: #1e1e1e;
-            border: 1px solid #333;
+            background: var(--surface-3);
+            border: 1px solid var(--border-2);
             border-radius: 6px;
-            box-shadow: 0 4px 20px rgba(0,0,0,0.6);
+            box-shadow: 0 4px 20px var(--shadow-3);
             z-index: 9999;
             overflow: hidden;
             min-width: 140px;
@@ -595,7 +600,7 @@
             width: 100%;
             background: none;
             border: none;
-            color: #bbb;
+            color: var(--text-2);
             font-size: 11px;
             font-family: inherit;
             padding: 8px 14px;
@@ -603,7 +608,7 @@
             cursor: pointer;
             transition: background 0.15s;
         }
-        .pin-menu-btn:hover { background: #2a2a2a; color: #fff; }
+        .pin-menu-btn:hover { background: var(--surface-5); color: var(--text-hi); }
     </style>
     <title>GBF Loot Tracker</title>
     <script src="quest-names.js"></script>
@@ -624,7 +629,7 @@
         <div class="sidebar-header">⚔ Raids</div>
 
         <!-- Favorites -->
-        <button id="btn-favorites-tab" class="cat-btn" style="color:#f39c12; font-weight: 500;">
+        <button id="btn-favorites-tab" class="cat-btn" style="color:var(--gold); font-weight: 500;">
             <i class="fa fa-star"></i> Favorites
         </button>
 
@@ -879,10 +884,12 @@
             </div>
         </div>
 
-        <!-- Временный слой: сбор сырого трафика игры под разбор истории боёв.
+        <!-- Временный слой: сбор сырого трафика игры. Им сняты логи, по которым
+             разобраны и история боёв, и боевые ответы для кликера.
              В релизе спрятан: обычному пользователю он не нужен, а лог пишет всё
-             подряд. Чтобы вернуть панель, снять hidden — обработчики на месте,
-             сама запись при этом остаётся выключенной, пока её не включат. -->
+             подряд, включая ID аккаунта. Чтобы вернуть панель, снять hidden —
+             обработчики на месте, сама запись при этом остаётся выключенной,
+             пока её не включат. -->
         <div id="debug-bar" hidden>
             <button id="debug-toggle">Debug ▸</button>
             <div id="debug-body" hidden>

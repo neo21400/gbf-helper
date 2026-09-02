@@ -479,70 +479,138 @@ function ingestGachaResponse(url, bodyText, ts) {
 }
 
 // ── Перехват результатов боя для Loot Tracker ───────
+// Один скрипт в мире страницы делает обе вещи: запоминает пару quest_id/raid_id
+// из start.json и снимает награды с экрана результата. Он живёт весь документ,
+// поэтому ловит и переходы внутри игры — отдельной инъекции на каждый бой,
+// которой раньше приходилось ждать, больше нет.
 chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
-  if (tab && tab.url && tab.url.includes("granbluefantasy.jp")) {
-    if (changeInfo.status === 'loading') {
-      chrome.scripting.executeScript({
-        target: {tabId: tabId},
-        world: "MAIN",
-        func: () => {
-          if (window.XMLHttpRequest.mutatedGbfLoot) return;
-          window.XMLHttpRequest.mutatedGbfLoot = true;
-          const oldXHRSend = window.XMLHttpRequest.prototype.send;
-          window.XMLHttpRequest.prototype.send = function() {  
-            this.addEventListener("load", function() {
-              if (this.responseURL && this.responseURL.includes("start.json") && this.response) {
-                try {
-                  const responseBody = JSON.parse(this.response);
-                  window.postMessage({command: "ADD_PENDING", quest_id: responseBody.quest_id, raid_id: responseBody.raid_id}, '*');
-                } catch(e) {}
-              }
-            });
-            return oldXHRSend.apply(this, arguments);
-          };
-        }
-      }).catch(() => {});
-    }
+  if (!tab || !tab.url || !tab.url.includes("granbluefantasy.jp")) return;
 
-    if (changeInfo.status === 'complete' && tab.url.includes('/#result')) {
-      chrome.scripting.executeScript({
-        target: { tabId: tabId },
-        world: 'MAIN',
-        func: () => {
-          const checkGameLoaded = () => {
-            if (window.Game && window.Game.view && window.Game.view.resultJsonData !== undefined) {
-              const message = {
-                command: "RESOLVE_PENDING",
-                raid_id: window.location.hash.replace("#result_multi/","").replace("#result/",""),
-                loot: window.Game.view.resultJsonData.rewards.reward_list,
-                artifacts: window.Game.view.resultJsonData.rewards.artifact_list || []
-              }
-              if (message.raid_id.includes("detail")) {
-                message.raid_id = message.raid_id.replace("detail/", "").replace("/1","");
-              }
-              window.postMessage(message, '*');
-              return true;
-            }
-            return false;
-          };
+  // Переход по хешу внутри игры не всегда сопровождается сменой status, поэтому
+  // смотрим и на url. Повторная инъекция ничего не стоит — скрипт отсекает себя
+  // сам по флагу; зато хук вернётся, если расширение обновили при открытой игре.
+  const inject = changeInfo.status === 'loading'
+    || (typeof changeInfo.url === 'string' && changeInfo.url.includes('#result'));
+  if (!inject) return;
 
-          const maxChecks = 200;
-          let currentChecks = 0;
-          if (!checkGameLoaded()) {
-            const intervalId = setInterval(() => {
-              currentChecks++;
-              if (currentChecks >= maxChecks) {
-                clearInterval(intervalId);
-              }
-              if (checkGameLoaded()) {
-                clearInterval(intervalId);
-              }
-            }, 100);
+  chrome.scripting.executeScript({
+    target: { tabId: tabId },
+    world: "MAIN",
+    func: () => {
+      if (window.XMLHttpRequest.mutatedGbfLoot) return;
+      window.XMLHttpRequest.mutatedGbfLoot = true;
+
+      // ── Награды с экрана результата ──────────────────────────────────────
+      // Game.view.resultJsonData заполняется, как только пришёл ответ с
+      // результатом, — задолго до window.load, по которому мы снимали награды
+      // раньше. Ждать там было нечего, кроме картинок экрана результата: пара
+      // секунд, за которые легко успеть уйти в следующий бой, и лут терялся.
+      let reportedData = null;    // объект resultJsonData, который уже отправлен
+      let reportedRewards = null; // и его содержимое — на случай, если игра не
+                                  // заменяет объект, а правит его на месте
+      let watchTimer = null;
+      let watchChecks = 0;
+
+      const resultRaidId = () => {
+        const hash = window.location.hash;
+        if (hash.indexOf('#result') !== 0) return null;
+        let id = hash.replace("#result_multi/", "").replace("#result/", "");
+        if (id.includes("detail")) id = id.replace("detail/", "").replace("/1", "");
+        return id;
+      };
+
+      const reportResult = () => {
+        const raidId = resultRaidId();
+        if (raidId === null) return true; // ушли с экрана результата — ждать нечего
+        const view = window.Game && window.Game.view;
+        const data = view && view.resultJsonData;
+        if (!data || !data.rewards) return false;
+        // Между боями resultJsonData какое-то время держит прошлый результат:
+        // хеш уже новый, данные ещё старые. Отправляем, только когда игра
+        // положила туда новые награды, иначе лут прошлого боя записался бы на id
+        // текущего рейда.
+        const rewards = JSON.stringify(data.rewards);
+        if (data === reportedData && rewards === reportedRewards) return false;
+        reportedData = data;
+        reportedRewards = rewards;
+        window.postMessage({
+          command: "RESOLVE_PENDING",
+          raid_id: raidId,
+          loot: data.rewards.reward_list,
+          artifacts: data.rewards.artifact_list || []
+        }, '*');
+        return true;
+      };
+
+      const stopWatch = () => { clearInterval(watchTimer); watchTimer = null; };
+
+      // 300 проверок по 100 мс = 30 с. Столько ждём на случай, если экран
+      // результата открыт с нуля (F5) и игре ещё только предстоит загрузиться.
+      const startWatch = () => {
+        watchChecks = 0;
+        if (reportResult()) return;
+        if (watchTimer) return;
+        watchTimer = setInterval(() => {
+          if (++watchChecks > 300 || reportResult()) stopWatch();
+        }, 100);
+      };
+
+      const onNavigate = () => { if (resultRaidId() !== null) startWatch(); };
+      window.addEventListener('hashchange', onNavigate);
+      window.addEventListener('popstate', onNavigate);
+      onNavigate(); // страница могла открыться сразу на экране результата
+
+      // ── Конец боя ────────────────────────────────────────────────────────
+      // Игра говорит о нём прямым текстом: в ответе на добивающее действие в
+      // scenario приезжает {cmd:"win"}. Экран результата после этого грузится
+      // ещё восемь секунд (замерено по логу захвата), и всё это время кликер
+      // добивался бы кнопок боя, которых уже нет.
+      //
+      // Адреса боевых действий подтверждены логом захвата: бой заканчивается
+      // через ability_result.json, normal_attack_result.json и
+      // summon_result.json — какое действие оказалось добивающим, такой и
+      // придёт. Шаблон нарочно шире этих трёх (под /rest/multiraid/ в
+      // совместных боях): лишний ответ просто не найдёт в себе win.
+      const BATTLE_RE = /\/rest\/[^/]*raid[^/]*\/[^/]*result[^/]*\.json/;
+
+      const checkBattleEnd = (url, body) => {
+        if (!BATTLE_RE.test(url) || typeof body !== 'string') return;
+        // Разбирать каждый ответ боя целиком незачем — сначала дешёвая проверка
+        if (body.indexOf('"win"') < 0) return;
+        let j;
+        try { j = JSON.parse(body); } catch (e) { return; }
+        if (!Array.isArray(j.scenario)) return;
+        const win = j.scenario.find((s) => s && s.cmd === 'win');
+        if (!win) return;
+        // Волна в многоволновом бою тоже заканчивается победой, но бой при этом
+        // продолжается. Считаем боем оконченным только то, что заведомо оно:
+        // ошибка в эту сторону всего лишь оставит запасной сигнал по экрану
+        // результата, ошибка в другую — уведёт кликер на выход посреди квеста.
+        if (win.is_last_raid === false || win.force_progress_wave) return;
+        window.postMessage({ command: 'BATTLE_WIN' }, '*');
+      };
+
+      // ── Пара quest_id/raid_id из start.json ──────────────────────────────
+      const oldXHRSend = window.XMLHttpRequest.prototype.send;
+      window.XMLHttpRequest.prototype.send = function() {
+        this.addEventListener("load", function() {
+          if (this.responseURL && this.responseURL.includes("start.json") && this.response) {
+            try {
+              const responseBody = JSON.parse(this.response);
+              window.postMessage({command: "ADD_PENDING", quest_id: responseBody.quest_id, raid_id: responseBody.raid_id}, '*');
+            } catch(e) {}
           }
-        }
-      }).catch(() => {});
+
+          try { checkBattleEnd(this.responseURL || '', this.response); } catch (e) {}
+          // Ответ с результатом приходит по разным адресам, поэтому конкретный не
+          // угадываем: пока ждём награды, проверяем после каждого ответа — так
+          // они уходят в тот же тик, не дожидаясь следующего опроса.
+          if (watchTimer && reportResult()) stopWatch();
+        });
+        return oldXHRSend.apply(this, arguments);
+      };
     }
-  }
+  }).catch(() => {});
 });
 
 // ── Бэкафилл лута из истории боёв (バトル履歴) ───────────────────────────────

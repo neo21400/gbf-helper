@@ -27,6 +27,43 @@ document.getElementById('btn-gacha').onclick = () => {
     window.close();
 };
 
+// --- Theme picker ---
+// Выбор темы общий для всех окон: assets/theme.js кладёт его в
+// chrome.storage.sync, а уже открытые окна перекрашиваются сами по onChanged.
+// Кружок наполовину залит фоном темы, наполовину акцентом — по одному акценту
+// Midnight и Pitch не различить.
+(() => {
+    const theme = window.GbfTheme;
+    // Без assets/theme.js рисовать нечем, но остальное меню должно работать
+    if (!theme) return;
+
+    const themeRow = document.getElementById('theme-row');
+
+    const markCurrent = () => {
+        const now = theme.current();
+        themeRow.querySelectorAll('.theme-dot').forEach((d) => {
+            d.setAttribute('aria-pressed', String(d.dataset.id === now));
+        });
+    };
+
+    themeRow.append(...theme.list.map((t) => {
+        const dot = document.createElement('button');
+        dot.className = 'theme-dot';
+        dot.type = 'button';
+        dot.title = t.name;
+        dot.dataset.id = t.id;
+        dot.style.background = `linear-gradient(135deg, ${t.bg} 50%, ${t.swatch} 50%)`;
+        dot.onclick = () => { theme.set(t.id); markCurrent(); };
+        return dot;
+    }));
+
+    markCurrent();
+    // Тема из облака приходит уже после отрисовки попапа — отметку надо поправить
+    chrome.storage.onChanged.addListener((changes, area) => {
+        if (area === 'sync' && changes.gbfTheme) markCurrent();
+    });
+})();
+
 // --- Version & update check ---
 const btnUpdate = document.getElementById('btn-update');
 const btnUpdateIcon = btnUpdate.querySelector('i');
@@ -94,7 +131,7 @@ const btnRegister = document.getElementById('btn-register');
 
 function setStatus(msg, isError = false) {
     elStatus.textContent = msg;
-    elStatus.style.color = isError ? '#f08080' : '#0288d1';
+    elStatus.style.color = isError ? 'var(--danger-soft)' : 'var(--accent)';
 }
 
 chrome.runtime.sendMessage({ type: 'SYNC_GET_STATE' }, (state) => {

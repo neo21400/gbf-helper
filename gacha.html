@@ -4,12 +4,14 @@
   <meta charset="utf-8">
   <title>GBF Helper — Gacha Tracker</title>
   <link rel="icon" type="image/png" href="icon.png">
+  <link rel="stylesheet" href="assets/theme.css">
+  <script src="assets/theme.js"></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; }
 
     body {
-      background: #121212;
-      color: #e0e0e0;
+      background: var(--bg);
+      color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       margin: 0;
       padding: 14px;
@@ -19,22 +21,22 @@
       color-scheme: dark;
     }
     body::-webkit-scrollbar { width: 5px; }
-    body::-webkit-scrollbar-track { background: #121212; }
-    body::-webkit-scrollbar-thumb { background: #2a2a2a; border-radius: 3px; }
-    body::-webkit-scrollbar-thumb:hover { background: #3a3a3a; }
+    body::-webkit-scrollbar-track { background: var(--bg); }
+    body::-webkit-scrollbar-thumb { background: var(--surface-5); border-radius: 3px; }
+    body::-webkit-scrollbar-thumb:hover { background: var(--surface-6); }
 
     h1 {
       font-size: 15px;
       font-weight: 700;
-      color: #0288d1;
+      color: var(--accent);
       margin: 0 0 12px;
       letter-spacing: 0.3px;
     }
 
     /* ── Период ─────────────────────────────────────────── */
     .period {
-      background: #181818;
-      border: 1px solid #2a2a2a;
+      background: var(--surface);
+      border: 1px solid var(--border);
       border-radius: 6px;
       padding: 12px 14px;
       margin-bottom: 12px;
@@ -47,8 +49,8 @@
       gap: 10px;
       margin-bottom: 10px;
     }
-    .period-title { font-size: 14px; font-weight: 600; color: #fff; }
-    .period-dates { font-size: 11px; color: #777; margin-top: 2px; }
+    .period-title { font-size: 14px; font-weight: 600; color: var(--text-hi); }
+    .period-dates { font-size: 11px; color: var(--text-4); margin-top: 2px; }
 
     .head-right { display: flex; align-items: center; gap: 8px; }
     .btn-img { padding: 3px 8px; font-size: 11px; }
@@ -61,57 +63,57 @@
       border-radius: 3px;
       white-space: nowrap;
     }
-    .badge-live { background: rgba(76,175,80,0.15); color: #6abf6e; border: 1px solid #2d4a2d; }
-    .badge-past { background: #1e1e1e; color: #666; border: 1px solid #2a2a2a; }
+    .badge-live { background: var(--ok-tint); color: var(--ok-soft); border: 1px solid var(--ok-border); }
+    .badge-past { background: var(--surface-3); color: var(--muted); border: 1px solid var(--border); }
 
     /* ── Прогресс к спарку ──────────────────────────────── */
     .progress { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
     .bar {
       flex: 1;
       height: 8px;
-      background: #111;
-      border: 1px solid #2a2a2a;
+      background: var(--bg);
+      border: 1px solid var(--border);
       border-radius: 4px;
       overflow: hidden;
     }
-    .fill { height: 100%; background: #0288d1; transition: width 0.2s; }
-    .fill.full { background: #4caf50; }
-    .progress-num { font-size: 12px; color: #0288d1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .fill { height: 100%; background: var(--accent); transition: width 0.2s; }
+    .fill.full { background: var(--ok); }
+    .progress-num { font-size: 12px; color: var(--accent); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
     /* ── Сводка ─────────────────────────────────────────── */
     .summary { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
     .chip {
-      background: #1e1e1e;
-      border: 1px solid #2a2a2a;
+      background: var(--surface-3);
+      border: 1px solid var(--border);
       border-radius: 4px;
       padding: 3px 8px;
       font-size: 11.5px;
-      color: #bbb;
+      color: var(--text-2);
     }
-    .chip.dim { color: #777; }
+    .chip.dim { color: var(--text-4); }
 
     .gap {
-      background: rgba(201,168,76,0.08);
-      border: 1px solid #4a4327;
+      background: var(--spark-tint);
+      border: 1px solid var(--warn-bg);
       border-radius: 4px;
       padding: 7px 9px;
       font-size: 11.5px;
-      color: #c9a84c;
+      color: var(--spark);
       line-height: 1.45;
       margin-bottom: 10px;
     }
 
-    .nothing { color: #555; font-style: italic; padding: 4px 0; }
+    .nothing { color: var(--muted-2); font-style: italic; padding: 4px 0; }
 
     .section-label {
       font-size: 10px;
       font-weight: 600;
-      color: #0288d1;
+      color: var(--accent);
       text-transform: uppercase;
       letter-spacing: 0.6px;
       margin: 10px 0 6px;
     }
-    .section-label.dim { color: #555; }
+    .section-label.dim { color: var(--muted-2); }
 
     /* ── Колонки категорий ──────────────────────────────── */
     /* Раскладываются в JS (layoutSections), как в трекере лута: у грида высота
@@ -141,8 +143,8 @@
     .char {
       width: 150px;
       flex: none;
-      background: #1a1a1a;
-      border: 1px solid #2a2a2a;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
       border-radius: 5px;
       overflow: hidden;
     }
@@ -153,18 +155,18 @@
          иначе колонки раскладываются по одной высоте, а рисуются по другой */
       aspect-ratio: 280 / 160;
       height: auto;
-      background: #111;
+      background: var(--bg);
     }
     .char-noimg {
       display: flex;
       align-items: center;
       justify-content: center;
       aspect-ratio: 280 / 160;
-      color: #666;
+      color: var(--muted);
       font-size: 11px;
       text-align: center;
       padding: 0 8px;
-      background: #111;
+      background: var(--bg);
     }
     .char-meta {
       display: flex;
@@ -172,20 +174,20 @@
       gap: 2px;
       padding: 6px 8px;
     }
-    .char-name { color: #ffd54f; font-weight: 600; font-size: 12.5px; }
-    .char-sub { color: #666; font-size: 10.5px; }
+    .char-name { color: var(--gold); font-weight: 600; font-size: 12.5px; }
+    .char-sub { color: var(--muted); font-size: 10.5px; }
     .char .tag-new { align-self: flex-start; margin-top: 2px; }
 
     .tag-new {
-      background: rgba(2,136,209,0.2);
-      color: #4fc3f7;
+      background: var(--accent-tint-2);
+      color: var(--accent);
       border-radius: 3px;
       padding: 1px 5px;
       font-size: 9px;
       font-weight: 700;
     }
 
-    .minor { color: #666; font-size: 11.5px; margin-top: 8px; }
+    .minor { color: var(--muted); font-size: 11.5px; margin-top: 8px; }
 
     /* ── Спарк ──────────────────────────────────────────── */
     .spark {
@@ -194,33 +196,33 @@
       gap: 8px;
       margin-top: 12px;
       padding-top: 10px;
-      border-top: 1px solid #222;
+      border-top: 1px solid var(--border-soft);
     }
-    .spark > label { color: #888; font-size: 12px; white-space: nowrap; }
+    .spark > label { color: var(--text-4); font-size: 12px; white-space: nowrap; }
     .spark-field { position: relative; flex: 1; min-width: 0; display: flex; }
     .spark-field input {
       flex: 1;
       min-width: 0;
-      background: #111;
-      border: 1px solid #333;
+      background: var(--bg);
+      border: 1px solid var(--border-2);
       border-radius: 4px;
-      color: #ddd;
+      color: var(--text);
       padding: 5px 8px;
       font-size: 12px;
       font-family: inherit;
     }
-    .spark-field input:focus { outline: none; border-color: #0288d1; }
+    .spark-field input:focus { outline: none; border-color: var(--accent); }
 
     .spark-new {
       display: flex;
       align-items: center;
       gap: 5px;
-      color: #888;
+      color: var(--text-4);
       font-size: 12px;
       white-space: nowrap;
       cursor: pointer;
     }
-    .spark-new input { accent-color: #0288d1; width: 14px; height: 14px; margin: 0; cursor: pointer; }
+    .spark-new input { accent-color: var(--accent); width: 14px; height: 14px; margin: 0; cursor: pointer; }
 
     /* Свой список подсказок: нативный <datalist> рисует браузер, и в тёмном
        окне он выглядит чужеродно */
@@ -232,13 +234,13 @@
       z-index: 20;
       max-height: 190px;
       overflow-y: auto;
-      background: #1a1a1a;
-      border: 1px solid #333;
+      background: var(--surface-2);
+      border: 1px solid var(--border-2);
       border-radius: 4px;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+      box-shadow: 0 6px 18px var(--shadow-2);
     }
     .suggest::-webkit-scrollbar { width: 5px; }
-    .suggest::-webkit-scrollbar-thumb { background: #333; border-radius: 3px; }
+    .suggest::-webkit-scrollbar-thumb { background: var(--surface-6); border-radius: 3px; }
     .suggest-item {
       display: flex;
       align-items: baseline;
@@ -246,44 +248,44 @@
       gap: 10px;
       padding: 6px 9px;
       font-size: 12px;
-      color: #ddd;
+      color: var(--text);
       cursor: pointer;
     }
-    .suggest-item:hover, .suggest-item.active { background: #232323; color: #fff; }
-    .suggest-kind { font-size: 10px; color: #666; text-transform: uppercase; letter-spacing: 0.4px; }
+    .suggest-item:hover, .suggest-item.active { background: var(--surface-4); color: var(--text-hi); }
+    .suggest-kind { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
 
-    .empty { text-align: center; color: #444; padding: 34px 0; line-height: 1.6; }
+    .empty { text-align: center; color: var(--faint); padding: 34px 0; line-height: 1.6; }
 
     /* ── Отладка ────────────────────────────────────────── */
-    .debug { margin-top: 18px; border-top: 1px solid #222; padding-top: 10px; }
+    .debug { margin-top: 18px; border-top: 1px solid var(--border-soft); padding-top: 10px; }
     .debug-toggle {
       background: none;
       border: none;
-      color: #555;
+      color: var(--muted-2);
       font-size: 11px;
       font-family: inherit;
       cursor: pointer;
       padding: 0;
     }
-    .debug-toggle:hover { color: #888; }
+    .debug-toggle:hover { color: var(--text-4); }
     .debug-body { margin-top: 10px; }
-    .debug-body .hint { color: #666; font-size: 11.5px; line-height: 1.5; margin: 0 0 10px; }
+    .debug-body .hint { color: var(--muted); font-size: 11.5px; line-height: 1.5; margin: 0 0 10px; }
     .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    label.check { display: flex; align-items: center; gap: 7px; cursor: pointer; color: #aaa; font-size: 12px; }
-    label.check input { accent-color: #0288d1; width: 15px; height: 15px; }
+    label.check { display: flex; align-items: center; gap: 7px; cursor: pointer; color: var(--text-3); font-size: 12px; }
+    label.check input { accent-color: var(--accent); width: 15px; height: 15px; }
     .btn {
-      background: #222;
-      color: #aaa;
-      border: 1px solid #333;
+      background: var(--surface-4);
+      color: var(--text-3);
+      border: 1px solid var(--border-2);
       border-radius: 4px;
       padding: 5px 11px;
       font-size: 12px;
       font-family: inherit;
       cursor: pointer;
     }
-    .btn:hover:not(:disabled) { background: #2c2c2c; color: #ddd; border-color: #444; }
+    .btn:hover:not(:disabled) { background: var(--surface-5); color: var(--text); border-color: var(--border-3); }
     .btn:disabled { opacity: 0.4; cursor: default; }
-    #stats { font-size: 11px; color: #666; margin-left: auto; }
+    #stats { font-size: 11px; color: var(--muted); margin-left: auto; }
 
     /* ── Скачать/загрузить историю ───────────────────────── */
     #history-bar {
@@ -292,8 +294,8 @@
       gap: 6px;
       margin-bottom: 12px;
     }
-    #history-status { font-size: 11px; color: #666; }
-    #history-status.failed { color: #f08080; }
+    #history-status { font-size: 11px; color: var(--muted); }
+    #history-status.failed { color: var(--danger-soft); }
 
     /* ── Переключатель вида ──────────────────────────────── */
     #view-bar {
@@ -302,13 +304,13 @@
       gap: 6px;
       margin-left: auto;
     }
-    #view-bar .view-label { font-size: 11px; color: #666; }
+    #view-bar .view-label { font-size: 11px; color: var(--muted); }
     /* Своя стрелка вместо системной: с appearance:none поле рисуем целиком мы,
        а color-scheme на body заставляет Chrome открывать и сам список тёмным */
     #view-bar select {
-      background-color: #222;
-      color: #aaa;
-      border: 1px solid #333;
+      background-color: var(--surface-4);
+      color: var(--text-3);
+      border: 1px solid var(--border-2);
       border-radius: 4px;
       padding: 4px 22px 4px 8px;
       font-size: 11.5px;
@@ -320,8 +322,8 @@
       background-position: right 6px center;
       background-size: 10px;
     }
-    #view-bar select:hover { background-color: #2c2c2c; color: #ddd; border-color: #444; }
-    #view-bar select:focus { outline: none; border-color: #0288d1; }
+    #view-bar select:hover { background-color: var(--surface-5); color: var(--text); border-color: var(--border-3); }
+    #view-bar select:focus { outline: none; border-color: var(--accent); }
   </style>
 </head>
 <body>

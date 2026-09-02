@@ -63,8 +63,32 @@ function calculateJitteredDelay(recordedDelay, minAllowed = 300) {
 
 // Время последней смены URL — используем чтобы не кликать сразу после перехода
 let lastPageChangeTime = Date.now();
+
+// Когда бой в последний раз закончился. По этой отметке кликер понимает, что
+// ротация осталась без цели: бонусный моб умер на втором шаге, а до шага
+// выхода ещё десять.
+//
+// Отметка времени, а не просто «мы сейчас на экране результата»: следующий
+// повтор стартует, пока этот экран ещё висит, и по текущему состоянию кликер
+// прыгал бы на выход в каждом повторе бесконечно.
+//
+// Источников два. Основной — ответ игры на добивающее действие, в нём приходит
+// команда win; ядро разбирает его и зовёт сюда. Запасной — появление самого
+// экрана результата: оно случается на восемь секунд позже, но не зависит от
+// формата боевых ответов и переживёт их изменение.
+let battleEndedAt = 0;
+const isResultScreen = () => /^#result/.test(window.location.hash);
+
+if (typeof onBattleWin === 'function') {
+  onBattleWin(() => {
+    battleEndedAt = Date.now();
+    console.log('[GBF] Игра сообщила о победе.');
+  });
+}
+
 window.addEventListener('hashchange', () => {
   lastPageChangeTime = Date.now();
+  if (isResultScreen()) battleEndedAt = Date.now();
   console.log('[GBF] Смена страницы:', window.location.hash);
 });
 
@@ -274,12 +298,50 @@ async function waitForPageTransition(clickedEl, timeout = 5000) {
   return 'no_change';
 }
 
-// Ждём элемент
-async function waitForElementVisible(selector, timeout = 20000) {
+// Основа для паузы-реакции после боя. Берётся из самого паттерна: самые
+// короткие записанные промежутки — это и есть время реакции того человека,
+// который его записывал, так что подставлять сюда выдуманную константу незачем.
+// Медиана не годится — в ней сидят длительности боёв; берём нижний квартиль и
+// держим в разумных рамках, чтобы случайный двойной клик при записи не сделал
+// реакцию мгновенной.
+function reactionBaseFrom(steps) {
+  const d = steps
+    .map((s) => Number(s && s.delay))
+    .filter((v) => Number.isFinite(v) && v > 0)
+    .sort((a, b) => a - b);
+  if (!d.length) return 700;
+  return Math.min(1500, Math.max(350, d[Math.floor(d.length * 0.25)]));
+}
+
+// Пауза между шагами, которую можно оборвать.
+// Обычный setTimeout досыпает записанную паузу до конца, даже когда ждать уже
+// нечего: если ротация — это «нажать авто и ждать», пауза записана под
+// длительность того боя, на котором её записывали, и на быстро умершем мобе
+// кликер просто стоит.
+async function sleepInterruptible(ms, abortIf) {
+  const until = Date.now() + ms;
+  while (Date.now() < until && playingActive) {
+    if (abortIf && abortIf()) return true;
+    await new Promise(r => setTimeout(r, Math.max(0, Math.min(100, until - Date.now()))));
+  }
+  return false;
+}
+
+// Ждём элемент.
+// abortIf — необязательная проверка «ждать больше незачем»: ею кликер бросает
+// ожидание, когда бой закончился раньше ротации. Без неё шаг, которого на
+// экране результата уже нет, всё равно выбирал бы все двадцать секунд таймаута,
+// и прыгать на выход было бы поздно.
+async function waitForElementVisible(selector, timeout = 20000, abortIf = null) {
   const start = Date.now();
   console.log(`[GBF] Ждём появление: ${selector}...`);
 
   while ((Date.now() - start < timeout) && playingActive) {
+    if (abortIf && abortIf()) {
+      console.log(`[GBF] Ожидание ${selector} прервано: бой закончился.`);
+      return null;
+    }
+
     // Проверка глобального оверлея загрузки GBF
     const loading = document.getElementById('loading');
     if (loading && window.getComputedStyle(loading).display !== 'none') {
@@ -350,8 +412,33 @@ async function playPattern(steps, repeatCount, startRep = 0, startStep = 0) {
     console.error('[GBF] Ошибка связи с фоновым скриптом:', e);
   }
 
+  // Шаг, с которого в паттерне начинается выход из боя, — помечается флажком в
+  // списке шагов. Ноль не в счёт: пометить выходом самый первый шаг значит
+  // выкинуть всю ротацию, это заведомо не то, чего от кликера хотят.
+  const exitStepIdx = steps.findIndex((s) => s && s.isExit);
+  const hasExitStep = exitStepIdx > 0;
+  const reactionBase = reactionBaseFrom(steps);
+
   for (let rep = initialRep; rep < repeatCount && playingActive; rep++) {
     let currentStepIdx = (rep === initialRep) ? startStep : 0;
+    // Конец боя засчитывается, только если он случился уже внутри этого
+    // повтора: победа в прошлом бою к текущей ротации отношения не имеет
+    const repStartedAt = Date.now();
+    let jumpedToExit = false;
+    // Следующий клик — первый после конца боя, и он должен выглядеть реакцией
+    // человека. Сама пауза ставится не здесь, а после того, как кнопка нашлась:
+    // поставленная раньше, она целиком уходит в ожидание экрана результата, и
+    // клик всё равно улетает в ту же миллисекунду, что и появление кнопки.
+    let reactAfterBattle = false;
+    const battleEndedHere = () => battleEndedAt > repStartedAt;
+    // Есть куда прыгать: до шага выхода ещё есть шаги боя
+    const exitPending = () => hasExitStep && !jumpedToExit
+      && currentStepIdx < exitStepIdx && battleEndedHere();
+    // Прыгать некуда — шаг выхода уже следующий, — но и досыпать паузу незачем.
+    // Это как раз случай ротации «нажать авто и ждать»: сам прыжок в ней не
+    // нужен, вся выгода в том, чтобы не выстаивать паузу после быстрого боя.
+    const waitPointless = (nextIdx) => hasExitStep && nextIdx <= exitStepIdx
+      && battleEndedHere();
 
     while (currentStepIdx < steps.length && playingActive) {
 
@@ -361,6 +448,21 @@ async function playPattern(steps, repeatCount, startRep = 0, startStep = 0) {
       if (!playingActive) break;
 
       if (handleStamina()) return;
+
+      // Бой кончился, а до выхода в ротации ещё шаги: они указывают на кнопки
+      // боя, которых на экране результата уже нет. Раньше это упиралось в
+      // двадцатисекундный таймаут ожидания элемента и роняло весь прогон —
+      // а с общими селекторами могло и нажать что-то не то.
+      if (exitPending()) {
+        console.log(`[GBF] Бой закончился на шаге ${currentStepIdx + 1} — прыжок на выход (шаг ${exitStepIdx + 1})`);
+        jumpedToExit = true;
+        reactAfterBattle = true;
+        currentStepIdx = exitStepIdx;
+        safeStorageSet('local', { savedStepIndex: currentStepIdx, savedRep: rep });
+        safeSend({ type: 'BATTLE_ENDED_EARLY', rep: rep + 1, stepIndex: currentStepIdx });
+        safeSend({ type: 'PLAY_PROGRESS', rep: rep + 1, stepIndex: currentStepIdx });
+        continue;
+      }
 
       const step = steps[currentStepIdx];
       console.log(`[GBF] >>> Шаг ${currentStepIdx + 1}/${steps.length}: ${step.selector || step.action}`);
@@ -390,18 +492,34 @@ async function playPattern(steps, repeatCount, startRep = 0, startStep = 0) {
         const targetDelay = nextStep ? nextStep.delay : step.delay;
 
         const scaled = calculateJitteredDelay(targetDelay, 200);
-        await new Promise(r => setTimeout(r, scaled));
+        await sleepInterruptible(scaled, () => waitPointless(currentStepIdx));
 
         continue;
       }
 
-      const el = await waitForElementVisible(step.selector);
+      const el = await waitForElementVisible(step.selector, 20000, exitPending);
+
+      // Ожидание могло оборваться именно потому, что бой кончился — тогда это
+      // не ошибка, а повод прыгнуть на выход: разберёт следующий виток цикла
+      if (!el && exitPending()) continue;
 
       if (!el || !playingActive) {
         console.error(`[GBF] Остановка: Элемент ${step.selector} не найден.`);
         playingActive = false;
         safeSend({ type: 'PLAY_ERROR', message: `Timeout waiting for ${step.selector}` });
         return;
+      }
+
+      // Кнопка появилась — вот теперь пауза-реакция. Без неё клик после боя
+      // приходит с одинаковой минимальной задержкой каждый раз и мимо всей
+      // настройки дрожания: остальной прогон выглядит человеком, а этот клик —
+      // сработавшим таймером.
+      if (reactAfterBattle) {
+        reactAfterBattle = false;
+        const reaction = calculateJitteredDelay(reactionBase, 250);
+        console.log(`[GBF] Реакция на конец боя: ${Math.round(reaction)} мс`);
+        await new Promise(r => setTimeout(r, reaction));
+        if (!playingActive) return;
       }
 
       const rect = el.getBoundingClientRect();
@@ -478,7 +596,12 @@ async function playPattern(steps, repeatCount, startRep = 0, startStep = 0) {
       } else {
         const targetDelay = nextStep ? nextStep.delay : step.delay;
         const scaled = calculateJitteredDelay(targetDelay, 300);
-        await new Promise(r => setTimeout(r, scaled));
+        const cut = await sleepInterruptible(scaled, () => waitPointless(nextIdx));
+        if (cut) {
+          console.log(`[GBF] Бой закончился — пауза перед шагом ${nextIdx + 1} не досиживается.`);
+          reactAfterBattle = true;
+          safeSend({ type: 'BATTLE_ENDED_EARLY', rep: rep + 1, stepIndex: nextIdx });
+        }
       }
     }
   }

@@ -58,6 +58,12 @@ function isExtensionAlive() {
 const contextLossHandlers = [];
 function onContextLoss(fn) { contextLossHandlers.push(fn); }
 
+// Тем же способом — оповещение о конце боя. Сообщение приходит из мира
+// страницы, разбирать и проверять его должно ядро, а кликер (которого может и
+// не быть в сборке) просто подписывается.
+const battleWinHandlers = [];
+function onBattleWin(fn) { battleWinHandlers.push(fn); }
+
 function handleContextLoss() {
   if (contextLost) return;
   contextLost = true;
@@ -224,6 +230,13 @@ window.addEventListener('message', (event) => {
                         chrome.storage.local.set({ [r]: t });
                     });
                 });
+                break;
+            case "BATTLE_WIN":
+                // Полезной нагрузки нет — только сам факт, поэтому проверять
+                // тут нечего: обработчики ничего из сообщения не читают
+                for (const fn of battleWinHandlers) {
+                    try { fn(); } catch (e) { /* один модуль не мешает другим */ }
+                }
                 break;
             case "UPDATE_ICON":
                 // Not updating icon for now as requested
