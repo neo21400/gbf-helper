@@ -127,6 +127,16 @@ function safeStorageSet(area, obj) {
 // (например syncToken или patterns).
 const GBF_ID_RE = /^\d{1,16}$/;
 
+// Отметка в отладочном логе: по трафику не видно, дошёл ли лут до записи, а
+// знать это надо вместе с временем запроса игры. Фон выбрасывает эти записи,
+// когда захват выключен.
+function dbgMark(what) {
+    safeSend({
+        type: 'DEBUG_CAPTURED',
+        entry: { ts: Date.now(), via: 'loot', method: 'MARK', url: 'gbf-helper://' + what, status: 200 },
+    });
+}
+
 const itemMap = item => {
     return {
         count: Number(item.count) || 0,
@@ -184,7 +194,8 @@ window.addEventListener('message', (event) => {
                         url: str(e.url, 500),
                         status: Number(e.status) || 0,
                         request: str(e.request, 200100),
-                        response: str(e.response, 200100),
+                        // Экран результата хук пропускает целиком, до 2 МБ
+                        response: str(e.response, 2000100),
                     },
                 });
                 break;
@@ -193,20 +204,76 @@ window.addEventListener('message', (event) => {
                 const raidId = String(data.raid_id ?? '');
                 const questId = String(data.quest_id ?? '');
                 if (!GBF_ID_RE.test(raidId) || !GBF_ID_RE.test(questId)) return;
-                chrome.storage.session.set({ [raidId]: questId });
+                safeSend({ type: 'PENDING_ADD', raidId, questId });
+                break;
+            }
+            case "UNCLAIMED_LIST": {
+                // Сообщение из мира страницы — пропускаем только ожидаемые поля
+                // и ограничиваем размеры, как у остальных
+                if (!Array.isArray(data.entries)) return;
+                const entries = [];
+                for (const it of data.entries.slice(0, 100)) {
+                    if (!it || typeof it !== 'object') continue;
+                    const raidId = String(it.raidId ?? '');
+                    if (!GBF_ID_RE.test(raidId)) continue;
+                    entries.push({
+                        raidId,
+                        boss: String(it.boss ?? '').slice(0, 64),
+                        chapter: String(it.chapter ?? '').slice(0, 120),
+                    });
+                }
+                if (entries.length) safeSend({ type: 'PENDING_SEEN', entries });
+                break;
+            }
+            case "QUEST_NAMES": {
+                // Сообщение из мира страницы — пропускаем только ожидаемые поля
+                if (!Array.isArray(data.entries)) return;
+                const entries = [];
+                for (const it of data.entries.slice(0, 100)) {
+                    if (!it || typeof it !== 'object') continue;
+                    const questId = String(it.questId ?? '');
+                    const name = String(it.name ?? '').slice(0, 120);
+                    if (!GBF_ID_RE.test(questId) || !name) continue;
+                    entries.push({ questId, name });
+                }
+                if (entries.length) safeSend({ type: 'QUEST_NAMES_SEEN', entries });
+                break;
+            }
+            case "LIVE_RAIDS": {
+                // Сообщение из мира страницы — пропускаем только ожидаемые поля
+                if (!Array.isArray(data.entries)) return;
+                const entries = [];
+                for (const it of data.entries.slice(0, 100)) {
+                    if (!it || typeof it !== 'object') continue;
+                    const raidId = String(it.raidId ?? '');
+                    const questId = String(it.questId ?? '');
+                    if (!GBF_ID_RE.test(raidId)) continue;
+                    entries.push({ raidId, questId: GBF_ID_RE.test(questId) ? questId : '' });
+                }
+                if (entries.length) safeSend({ type: 'PENDING_ALIVE', entries });
+                break;
+            }
+            case "RESULT_LOST": {
+                // Экран результата был, а награды не пришли. Бой заведомо
+                // окончен, значит он уже в истории — чинить можно сразу, а не
+                // через десять минут.
+                const raidId = String(data.raid_id ?? '');
+                if (!GBF_ID_RE.test(raidId)) return;
+                dbgMark("result-lost/" + raidId);
+                safeSend({ type: 'PENDING_BROKEN', raidId });
                 break;
             }
             case "RESOLVE_PENDING":
                 console.log("[GBF Loot] RESOLVE_PENDING", data);
+                dbgMark("resolve-received/" + data.raid_id);
                 if (!GBF_ID_RE.test(String(data.raid_id ?? ''))) return;
-                chrome.storage.session.get(data.raid_id).then(r => {
-                    if (Object.keys(r).length === 0) {
-                        console.log("[GBF Loot] Raid ID could not be found! Either it was already processed or the results page URL format changed.");
+                safeSendAsync({ type: 'PENDING_TAKE', raidId: String(data.raid_id) }).then(found => {
+                    if (!found || !GBF_ID_RE.test(String(found.questId ?? ''))) {
+                        console.log("[GBF Loot] Raid ID could not be found! Either it was already processed or the quest behind it is unknown.");
+                        dbgMark("resolve-no-pending/" + data.raid_id);
                         return;
                     }
-                    r = r[data.raid_id];
-                    chrome.storage.session.remove(data.raid_id);
-                    if (!GBF_ID_RE.test(String(r ?? ''))) return;
+                    const r = String(found.questId);
                     chrome.storage.local.get({ [r]: {} }).then(t => {
                         t = t[r];
                         const loot = {};
@@ -228,6 +295,13 @@ window.addEventListener('message', (event) => {
                         }
                         t[data.raid_id] = loot;
                         chrome.storage.local.set({ [r]: t });
+                        dbgMark("stored-" + found.via + "/" + r + "/" + data.raid_id);
+                        // Награды пришли, а сундуков в них нет. Бой записан (это
+                        // по-прежнему кил), но перечитать его из истории стоит:
+                        // живой перехват мог застать результат уже пустым.
+                        if (!Object.keys(loot).length) {
+                            safeSend({ type: 'PENDING_BROKEN', raidId: String(data.raid_id), questId: r });
+                        }
                     });
                 });
                 break;

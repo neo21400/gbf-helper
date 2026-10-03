@@ -478,6 +478,211 @@ function ingestGachaResponse(url, bodyText, ts) {
   })).catch(() => { });
 }
 
+// ── К какому квесту относится бой ────────────────────────────────────────────
+// Награды игра отдаёт без quest_id, поэтому связь боя с квестом приходится
+// помнить самим. Раньше она жила в storage.session, а та очищается вместе с
+// перезагрузкой расширения и перезапуском браузера: бой, начатый до этого,
+// потом отбрасывался молча. Теперь пары лежат в storage.local и живут неделю —
+// дольше, чем награда ждёт в списке неполученных.
+//
+// Ключ один на все пары: id рейда числовой, и лежи он в storage.local
+// самостоятельным ключом, его было бы не отличить от корзины квеста — и лут, и
+// синхронизация приняли бы его за неё.
+// ── Названия квестов, выученные у игры ───────────────────────────────────────
+// quest-names.js — снимок, сделанный руками, и он отстаёт от игры: вышедший
+// рейд в нём появляется только с обновлением расширения. Поэтому пары
+// quest_id ↔ имя, которые игра присылает в списке мультибоёв, складываются
+// здесь и используются раньше снимка. Снимок остаётся на случай пустого
+// справочника — на свежей установке в списки игрок может и не заходить.
+const QUEST_NAMES_KEY = 'questNamesLearned';
+const QUEST_NAMES_MAX = 600;
+
+let questNamesQueue = Promise.resolve();
+
+function learnQuestNames(entries) {
+  questNamesQueue = questNamesQueue.then(async () => {
+    const r = await chrome.storage.local.get(QUEST_NAMES_KEY);
+    const map = (r[QUEST_NAMES_KEY] && typeof r[QUEST_NAMES_KEY] === 'object') ? r[QUEST_NAMES_KEY] : {};
+    let added = 0;
+    for (const it of entries) {
+      if (!it || map[it.questId] === it.name) continue;
+      map[it.questId] = it.name;
+      added++;
+    }
+    if (!added) return;
+    const ids = Object.keys(map);
+    // Предохранитель от разрастания: квестов в игре сотни, но не тысячи
+    if (ids.length > QUEST_NAMES_MAX) for (const id of ids.slice(0, ids.length - QUEST_NAMES_MAX)) delete map[id];
+    await chrome.storage.local.set({ [QUEST_NAMES_KEY]: map });
+  }).catch(() => {});
+  return questNamesQueue;
+}
+
+// Имя квеста → id. Сначала выученное у игры, потом снимок в quest-names.js
+async function questIdByName(name) {
+  if (!name) return null;
+  const r = await chrome.storage.local.get(QUEST_NAMES_KEY);
+  const map = r[QUEST_NAMES_KEY];
+  if (map && typeof map === 'object') {
+    for (const id in map) if (map[id] === name) return id;
+  }
+  const known = QUEST_NAME_TO_ID[name];
+  return known ? String(known) : null;
+}
+
+const PENDING_KEY = 'pendingRaidQuests';
+const PENDING_TTL = 7 * 24 * 60 * 60 * 1000;
+const PENDING_MAX = 500;
+
+// Пишем по очереди: сообщения приходят из разных вкладок, а под ключом лежит
+// общая карта — параллельное чтение-изменение-запись теряло бы пары.
+let pendingQueue = Promise.resolve();
+function pendingTask(fn) {
+  const next = pendingQueue.then(fn, fn);
+  pendingQueue = next.catch(() => {});
+  return next;
+}
+
+function prunePending(map) {
+  const now = Date.now();
+  for (const id in map) {
+    const e = map[id];
+    if (!e || typeof e !== 'object' || now - (Number(e.ts) || 0) > PENDING_TTL) delete map[id];
+  }
+  const ids = Object.keys(map);
+  if (ids.length > PENDING_MAX) {
+    ids.sort((a, b) => (Number(map[a].ts) || 0) - (Number(map[b].ts) || 0));
+    for (const id of ids.slice(0, ids.length - PENDING_MAX)) delete map[id];
+  }
+  return map;
+}
+
+async function readPending() {
+  const r = await chrome.storage.local.get(PENDING_KEY);
+  const map = r[PENDING_KEY];
+  return map && typeof map === 'object' ? map : {};
+}
+
+// patch(запись) правит её на месте; запись создаётся, если её ещё нет
+function dropPending(raidId) {
+  return pendingTask(async () => {
+    const map = await readPending();
+    if (!(raidId in map)) return;
+    delete map[raidId];
+    await chrome.storage.local.set({ [PENDING_KEY]: prunePending(map) });
+  });
+}
+
+function updatePending(raidId, patch, opts) {
+  return pendingTask(async () => {
+    const map = await readPending();
+    // Отметку о живом рейде ставим только тем боям, которые и так ждут записи:
+    // в списке запросов о поддержке сотни чужих рейдов, и заводить запись на
+    // каждый незачем.
+    if (opts && opts.touch === false && !map[raidId]) return;
+    const entry = map[raidId] && typeof map[raidId] === 'object' ? map[raidId] : {};
+    patch(entry);
+    // ts — когда слышали о бое в последний раз, по нему истекает срок хранения.
+    // first — когда узнали о нём впервые, то есть практически начало боя: от
+    // него и считается, пора ли счесть бой потерянным.
+    if (!entry.first) entry.first = Date.now();
+    entry.ts = Date.now();
+    map[raidId] = entry;
+    await chrome.storage.local.set({ [PENDING_KEY]: prunePending(map) });
+  });
+}
+
+// Квест боя: сначала пара, записанная при входе в бой, потом — опознание по
+// боссу из списка неполученных наград. Бой, начатый на телефоне, расширение не
+// видело вовсе, и пары для него нет ни на одном устройстве; зато список
+// неполученных наград называет босса и главу, а по ним квест находится той же
+// таблицей, которой пользуется бэкафилл.
+// remove=false — только узнать квест, не трогая запись. Так делает точечный
+// ремонт: запись уходит лишь после того, как лут действительно записан, иначе
+// сорвавшийся запрос стоил бы боя навсегда.
+function takePendingQuest(raidId, remove = true) {
+  return pendingTask(async () => {
+    const map = await readPending();
+    const entry = map[raidId];
+    if (!entry || typeof entry !== 'object') return null;
+
+    let questId = /^\d+$/.test(String(entry.quest ?? '')) ? String(entry.quest) : null;
+    let via = 'start';
+
+    if (!questId && entry.boss) {
+      const historyMap = (await chrome.storage.local.get(HISTORY_MAP_KEY))[HISTORY_MAP_KEY] || {};
+      const mapping = historyMap[entry.boss];
+      if (mapping && !mapping.skip && /^\d+$/.test(String(mapping.questId ?? ''))) {
+        questId = String(mapping.questId);
+        via = 'boss';
+      }
+    }
+    if (!questId && entry.chapter) {
+      const byName = await questIdByName(entry.chapter);
+      if (byName) { questId = byName; via = 'chapter'; }
+    }
+    // Неопознанный бой держим до истечения срока: босса может сопоставить
+    // ближайший скан истории, и тогда следующая попытка его узнает.
+    if (!questId) return null;
+
+    if (remove) {
+      delete map[raidId];
+      await chrome.storage.local.set({ [PENDING_KEY]: prunePending(map) });
+    }
+    return { questId, via };
+  });
+}
+
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (msg.type === 'PENDING_ADD') {
+    updatePending(msg.raidId, (e) => { e.quest = msg.questId; });
+    return;
+  }
+
+  // Список неполученных наград: запоминаем босса и главу каждого боя — по ним
+  // потом найдётся квест, если пары нет
+  if (msg.type === 'PENDING_SEEN') {
+    for (const item of msg.entries || []) {
+      updatePending(item.raidId, (e) => {
+        if (item.boss) e.boss = item.boss;
+        if (item.chapter) e.chapter = item.chapter;
+      });
+    }
+    return;
+  }
+
+  if (msg.type === 'QUEST_NAMES_SEEN') {
+    learnQuestNames(msg.entries || []);
+    return;
+  }
+
+  // Рейд виден живым, и игра же называет его квест — точнее этого источника нет
+  if (msg.type === 'PENDING_ALIVE') {
+    for (const item of msg.entries || []) {
+      updatePending(item.raidId, (e) => {
+        e.alive = Date.now();
+        if (item.questId && !e.quest) e.quest = item.questId;
+      }, { touch: false });
+    }
+    return;
+  }
+
+  // Результат оказался пустым или его не было вовсе: бой окончен, ждать нечего
+  if (msg.type === 'PENDING_BROKEN') {
+    updatePending(msg.raidId, (e) => {
+      e.broken = true;
+      e.next = 0;
+      if (msg.questId && !e.quest) e.quest = msg.questId;
+    });
+    return;
+  }
+
+  if (msg.type === 'PENDING_TAKE') {
+    takePendingQuest(msg.raidId).then((r) => sendResponse(r)).catch(() => sendResponse(null));
+    return true;
+  }
+});
+
 // ── Перехват результатов боя для Loot Tracker ───────
 // Один скрипт в мире страницы делает обе вещи: запоминает пару quest_id/raid_id
 // из start.json и снимает награды с экрана результата. Он живёт весь документ,
@@ -500,11 +705,27 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
       if (window.XMLHttpRequest.mutatedGbfLoot) return;
       window.XMLHttpRequest.mutatedGbfLoot = true;
 
+      // ── Отметки в отладочном логе ────────────────────────────────────────
+      // По самому трафику не понять, отработал ли хук: он ничего не запрашивает.
+      // Поэтому свои шаги он пишет в тот же лог, рядом с запросами игры, — но
+      // только когда захват включён: фон выбрасывает эти записи, если тумблер
+      // выключен.
+      const mark = (what) => {
+        try {
+          window.postMessage({
+            command: 'DEBUG_CAPTURE',
+            entry: { ts: Date.now(), via: 'loot', method: 'MARK', url: 'gbf-helper://' + what, status: 200 }
+          }, '*');
+        } catch (e) {}
+      };
+      mark('hook-installed');
+
       // ── Награды с экрана результата ──────────────────────────────────────
-      // Game.view.resultJsonData заполняется, как только пришёл ответ с
-      // результатом, — задолго до window.load, по которому мы снимали награды
-      // раньше. Ждать там было нечего, кроме картинок экрана результата: пара
-      // секунд, за которые легко успеть уйти в следующий бой, и лут терялся.
+      // Основной путь — ответ сервера, см. ниже у XHR. Опрос
+      // Game.view.resultJsonData остался запасным: это поле игра заводит,
+      // только когда строит вью экрана результата, то есть уже после загрузки
+      // его картинок. По логу захвата между приходом наград и следующим
+      // запросом проходит 3–4 секунды, и всё это время лута у нас бы не было.
       let reportedData = null;    // объект resultJsonData, который уже отправлен
       let reportedRewards = null; // и его содержимое — на случай, если игра не
                                   // заменяет объект, а правит его на месте
@@ -519,6 +740,10 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
         return id;
       };
 
+      // Рейды, награды которых уже сняты из ответа сервера, и содержимое,
+      // которое было отправлено
+      const xhrReported = new Map(); // raid_id -> JSON.stringify(rewards)
+
       const reportResult = () => {
         const raidId = resultRaidId();
         if (raidId === null) return true; // ушли с экрана результата — ждать нечего
@@ -531,8 +756,19 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
         // текущего рейда.
         const rewards = JSON.stringify(data.rewards);
         if (data === reportedData && rewards === reportedRewards) return false;
+        if (xhrReported.has(raidId)) {
+          // Этот бой уже отправлен из ответа сервера. Опрос продолжается
+          // только затем, чтобы запомнить его объект: без этого на следующем
+          // экране прошлый объект сошёл бы за новый. Ждём именно его данные.
+          if (rewards !== xhrReported.get(raidId)) return false;
+          reportedData = data;
+          reportedRewards = rewards;
+          return true;
+        }
         reportedData = data;
         reportedRewards = rewards;
+        pollReported.add(raidId);
+        mark('resolve-poll/' + raidId);
         window.postMessage({
           command: "RESOLVE_PENDING",
           raid_id: raidId,
@@ -542,13 +778,31 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
         return true;
       };
 
-      const stopWatch = () => { clearInterval(watchTimer); watchTimer = null; };
+      // Рейды, чьи награды дошли опросом (xhrReported — то же для ответа сервера)
+      const pollReported = new Set();
+      const sawRewards = (raid) => xhrReported.has(raid) || pollReported.has(raid);
+
+      // Рейд, чей результат ждём прямо сейчас
+      let watchRaid = null;
+
+      const stopWatch = () => {
+        clearInterval(watchTimer);
+        watchTimer = null;
+        const raid = watchRaid;
+        watchRaid = null;
+        if (!raid || sawRewards(raid)) return;
+        // Экран результата был, а награды не пришли: ушли раньше, чем игра их
+        // запросила, или награду уже забрали в другом месте. Ждать тут больше
+        // нечего, и чинить такой бой можно сразу — он заведомо окончен.
+        window.postMessage({ command: 'RESULT_LOST', raid_id: raid }, '*');
+      };
 
       // 300 проверок по 100 мс = 30 с. Столько ждём на случай, если экран
       // результата открыт с нуля (F5) и игре ещё только предстоит загрузиться.
       const startWatch = () => {
         watchChecks = 0;
-        if (reportResult()) return;
+        watchRaid = resultRaidId();
+        if (reportResult()) { watchRaid = null; return; }
         if (watchTimer) return;
         watchTimer = setInterval(() => {
           if (++watchChecks > 300 || reportResult()) stopWatch();
@@ -590,6 +844,144 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
         window.postMessage({ command: 'BATTLE_WIN' }, '*');
       };
 
+      // ── Награды прямо из ответа сервера ──────────────────────────────────
+      // Подтверждено логом захвата: награды приезжают в
+      // /resultmulti/content/index/<raid_id> (в одиночных боях
+      // /result/content/index/…) — в option.result_data.rewards, ровно в том
+      // виде, в каком их потом отдаёт resultJsonData. Ответ приходит через
+      // секунду после победы, а экран после него рисуется ещё 3–4 секунды;
+      // именно эти секунды и стоили лута, если уйти пораньше. Id в адресе —
+      // тот же raid_id, что пришёл в start.json.
+      const RESULT_RE = /\/result(?:multi)?\/content\/index\/(\d+)/;
+      // Экран «награда уже получена»: лут ушёл не сюда, и это видно сразу, без
+      // тридцатисекундного ожидания
+      const RESULT_EMPTY_RE = /\/result(?:multi)?\/content\/empty\/(\d+)/;
+
+      // Путь к наградам внутри ответа не прописываем жёстко: ищем объект с
+      // rewards.reward_list на пару уровней вглубь
+      const findResultData = (node, depth) => {
+        if (!node || typeof node !== 'object' || depth > 3) return null;
+        if (node.rewards && typeof node.rewards === 'object' && node.rewards.reward_list) return node;
+        for (const k in node) {
+          const v = node[k];
+          if (v && typeof v === 'object' && !Array.isArray(v)) {
+            const found = findResultData(v, depth + 1);
+            if (found) return found;
+          }
+        }
+        return null;
+      };
+
+      // reward_list — объект вида {"1":[], "3":{…предметы…}}, ключ — сундук.
+      // Если ответ вдруг окажется другим, лучше промолчать и оставить бой
+      // запасному пути, чем записать на него пустоту и закрыть тему.
+      const looksLikeRewardList = (list) => {
+        if (!list || typeof list !== 'object' || Array.isArray(list)) return false;
+        return Object.keys(list).some((k) => /^\d{1,3}$/.test(k));
+      };
+
+      // ── Список неполученных наград ───────────────────────────────────────
+      // Бой, начатый на телефоне, расширение не видело, и квест ему взять
+      // неоткуда. Но перед открытием результата игра запрашивает этот список, а
+      // в нём у каждого боя есть boss_image и название главы — по ним квест
+      // опознаётся так же, как в бэкафилле.
+      const UNCLAIMED_RE = /\/quest\/unclaimed_reward\/\d+/;
+
+      const checkUnclaimedList = (url, body) => {
+        if (!UNCLAIMED_RE.test(url) || typeof body !== 'string') return;
+        let j;
+        try { j = JSON.parse(body); } catch (e) { return; }
+        if (!Array.isArray(j.list) || !j.list.length) return;
+        const entries = [];
+        for (const it of j.list.slice(0, 100)) {
+          if (!it || typeof it !== 'object') continue;
+          entries.push({
+            raidId: String(it.raid_id ?? ''),
+            boss: String(it.boss_image ?? ''),
+            chapter: String(it.chapter_name ?? '')
+          });
+        }
+        if (entries.length) window.postMessage({ command: 'UNCLAIMED_LIST', entries }, '*');
+      };
+
+      // ── Названия квестов ────────────────────────────────────────────────
+      // Игра сама называет свои рейды: /rest/quest/multi/stage_detail/… отдаёт
+      // list[] с quest_id и quest_name. Это тот же источник, из которого снята
+      // таблица в quest-names.js, поэтому выученное ею и дополняется: вышедший
+      // рейд получает имя от игры, не дожидаясь обновления расширения.
+      //
+      // Своих запросов для этого не делаем — ответ приходит сам, когда игрок
+      // открывает список мультибоёв.
+      const STAGE_RE = /\/rest\/quest\/multi\/stage_detail\//;
+
+      const checkStageDetail = (url, body) => {
+        if (!STAGE_RE.test(url) || typeof body !== 'string') return;
+        let j;
+        try { j = JSON.parse(body); } catch (e) { return; }
+        if (!Array.isArray(j.list) || !j.list.length) return;
+        const entries = [];
+        for (const it of j.list.slice(0, 100)) {
+          if (!it || typeof it !== 'object') continue;
+          // chapter_name — то же поле, что приходит в истории боёв; обычно оно
+          // совпадает с quest_name, но берём оба, если разошлись
+          for (const name of [it.quest_name, it.chapter_name]) {
+            if (!name) continue;
+            entries.push({ questId: String(it.quest_id ?? ''), name: String(name) });
+          }
+        }
+        if (entries.length) window.postMessage({ command: 'QUEST_NAMES', entries }, '*');
+      };
+
+      // ── Живые рейды ──────────────────────────────────────────────────────
+      // /rest/quest/assist_list/<n> — поток запросов о поддержке. У каждого
+      // рейда там лежит raid.multi_raid_id и, что важнее, raid.quest_id: это
+      // точная привязка боя к квесту от самой игры, без догадок по боссу. А
+      // само присутствие рейда в списке означает, что бой ещё идёт, и лезть за
+      // ним в историю рано — его там нет.
+      const LIVE_RE = /\/quest\/assist_list\/\d+/;
+
+      const checkLiveRaids = (url, body) => {
+        if (!LIVE_RE.test(url) || typeof body !== 'string') return;
+        let j;
+        try { j = JSON.parse(body); } catch (e) { return; }
+        const arr = j && j.assist_raids_data;
+        if (!Array.isArray(arr) || !arr.length) return;
+        const entries = [];
+        for (const it of arr.slice(0, 100)) {
+          const r = it && it.raid;
+          if (!r || typeof r !== 'object') continue;
+          entries.push({ raidId: String(r.multi_raid_id ?? ''), questId: String(r.quest_id ?? '') });
+        }
+        if (entries.length) window.postMessage({ command: 'LIVE_RAIDS', entries }, '*');
+      };
+
+      const checkResultResponse = (url, body) => {
+        const empty = RESULT_EMPTY_RE.exec(url);
+        if (empty) {
+          window.postMessage({ command: 'RESULT_LOST', raid_id: empty[1] }, '*');
+          return;
+        }
+        const m = RESULT_RE.exec(url);
+        if (!m || typeof body !== 'string' || body.indexOf('reward_list') < 0) return;
+        const raidId = m[1];
+        if (xhrReported.has(raidId)) return;
+        let j;
+        try { j = JSON.parse(body); } catch (e) { return; }
+        const data = findResultData(j, 0);
+        if (!data || !looksLikeRewardList(data.rewards.reward_list)) {
+          mark('result-unparsed/' + raidId);
+          return;
+        }
+        xhrReported.set(raidId, JSON.stringify(data.rewards));
+        mark('resolve-xhr/' + raidId);
+        window.postMessage({
+          command: "RESOLVE_PENDING",
+          raid_id: raidId,
+          loot: data.rewards.reward_list,
+          artifacts: data.rewards.artifact_list || []
+        }, '*');
+      };
+
       // ── Пара quest_id/raid_id из start.json ──────────────────────────────
       const oldXHRSend = window.XMLHttpRequest.prototype.send;
       window.XMLHttpRequest.prototype.send = function() {
@@ -602,6 +994,10 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
           }
 
           try { checkBattleEnd(this.responseURL || '', this.response); } catch (e) {}
+          try { checkUnclaimedList(this.responseURL || '', this.response); } catch (e) {}
+          try { checkLiveRaids(this.responseURL || '', this.response); } catch (e) {}
+          try { checkStageDetail(this.responseURL || '', this.response); } catch (e) {}
+          try { checkResultResponse(this.responseURL || '', this.response); } catch (e) {}
           // Ответ с результатом приходит по разным адресам, поэтому конкретный не
           // угадываем: пока ждём награды, проверяем после каждого ответа — так
           // они уходят в тот же тик, не дожидаясь следующего опроса.
@@ -1354,7 +1750,7 @@ async function scanBattleHistory(mode) {
     // таблица остаётся единственным источником.
     for (const [bossImage, group] of pageGroups) {
       if (historyMap[bossImage]) continue;
-      const questId = QUEST_NAME_TO_ID[group.chapterName];
+      const questId = await questIdByName(group.chapterName);
       if (!questId) continue;
       historyMap[bossImage] = { questId: String(questId), auto: true };
       added++;
@@ -1501,6 +1897,188 @@ async function mapHistoryBoss(bossImage, questId, skip) {
     }
   }
   return { imported, stopped: backfillStopRequested };
+}
+
+// ── Точечный ремонт потерянных боёв ─────────────────────────────────────────
+// Про бой расширение узнаёт раньше, чем про его награды: пара «рейд → квест»
+// пишется при входе в бой, а бои с других устройств видно в списке
+// неполученных наград. Если такая запись провисела достаточно долго и лут к ней
+// так и не пришёл, бой потерян — уходом с экрана результата раньше, чем игра
+// его запросила, или получением награды там, где расширения нет.
+//
+// Такой бой лежит в истории боёв, и его детали читаются тем же запросом, что и
+// при бэкафилле, — только по известному id, без обхода всей истории.
+//
+// Неполученную награду это не трогает: пока её не забрали, боя в истории нет
+// вовсе (проверено), так что запросить его детали нельзя, даже если захотеть.
+// Не нашли в истории — значит ещё рано; запись ждёт своего срока и следующего
+// запуска.
+const REPAIR_MIN_AGE = 10 * 60 * 1000;     // столько ждём лут с начала боя, если о конце боя ничего не известно
+const REPAIR_RETRY_DELAY = 10 * 60 * 1000; // отсрочка, если бой в истории ещё не появился
+const REPAIR_GIVEUP_DELAY = 60 * 60 * 1000;// отсрочка, если мы прошли мимо боя в истории и его там нет
+const REPAIR_GIVEUP_TRIES = 3;             // столько таких подтверждений — и бой забываем
+const REPAIR_CHECK_EVERY = 60 * 1000;      // чаще раза в минуту не проверяем
+const REPAIR_ALIVE_FRESH = 3 * 60 * 1000;  // пока рейд видели живым не позже этого, в историю не идём
+const REPAIR_MAX_PAGES = 25;               // предохранитель: дальше по истории не ходим ни при каких кандидатах
+
+// Кандидаты на починку. Два пути попадания:
+//
+// broken — экран результата был, а награды не пришли (или пришли пустыми). Бой
+// заведомо окончен, поэтому ждать нечего и берём его сразу.
+//
+// по времени — о конце боя ничего не известно: вошли в рейд, вышли и больше его
+// не видели. Такой бой может идти до двух часов, поэтому помогает отметка
+// alive: пока рейд виден в списке запросов о поддержке, в историю его нет
+// смысла искать. Рейдов одновременно бывает несколько, поэтому отметка у
+// каждого своя.
+async function lostBattleIds() {
+  const map = await readPending();
+  const now = Date.now();
+  const out = new Set();
+  for (const raidId in map) {
+    const e = map[raidId];
+    if (!e || typeof e !== 'object') continue;
+    // Отсрочка после неудачной попытки — общая для обоих путей
+    if (now < (Number(e.next) || 0)) continue;
+    if (e.broken) { out.add(raidId); continue; }
+    if (now - (Number(e.alive) || 0) < REPAIR_ALIVE_FRESH) continue; // рейд ещё идёт
+    if (now - (Number(e.first) || Number(e.ts) || 0) < REPAIR_MIN_AGE) continue;
+    out.add(raidId);
+  }
+  return out;
+}
+
+function delayNextTry(raidId) {
+  return updatePending(raidId, (e) => { e.next = Date.now() + REPAIR_RETRY_DELAY; });
+}
+
+// Бой, мимо которого мы в истории прошли: его там нет. Либо награда ещё не
+// получена (тогда он появится позже), либо история успела уйти вперёд. Спрашиваем
+// реже, а после нескольких таких подтверждений перестаём совсем — иначе запись
+// всю неделю гоняла бы поиск по истории впустую.
+async function giveUpLater(raidId) {
+  let gone = false;
+  await updatePending(raidId, (e) => {
+    e.passed = (Number(e.passed) || 0) + 1;
+    e.next = Date.now() + REPAIR_GIVEUP_DELAY;
+    gone = e.passed >= REPAIR_GIVEUP_TRIES;
+  });
+  if (gone) await dropPending(raidId);
+  return gone;
+}
+
+async function repairLostBattles(tabId) {
+  const wanted = await lostBattleIds();
+  if (!wanted.size) return { auto: true, repaired: 0 };
+
+  reportBackfillProgress('open', 'Looking up battles with no loot…', 0, 1);
+  const opened = await openBattleHistoryScreen(tabId);
+  if (opened.error) return { error: opened.error };
+
+  const itemCatalog = await knownItemCatalog();
+  const names = await loadItemNames();
+  let repaired = 0;
+
+  // Насколько глубоко идти, решают сами номера: id рейдов растут со временем, а
+  // история отдаётся от новых к старым. Значит, когда на странице остались
+  // номера меньше самого старого искомого, дальше смотреть незачем — мы прошли
+  // мимо. Фиксированное число страниц тут не годилось: на странице всего четыре
+  // боя, и бои, импортируемые с телефона, лежат заметно глубже.
+  const oldestWanted = () => Math.min(...[...wanted].map(Number));
+
+  for (let page = 1; page <= REPAIR_MAX_PAGES && wanted.size; page++) {
+    if (backfillStopRequested) break;
+    const res = await gameFetch(tabId, `/quest/battle_history/${page}`);
+    if (res.error || !res.data || typeof res.data !== 'object') break;
+    const list = Array.isArray(res.data.list) ? res.data.list : [];
+    if (!list.length) break;
+    const pageIds = list.map((it) => Number(it.raid_id)).filter((n) => n > 0);
+    const target = oldestWanted();
+
+    for (const entry of list) {
+      if (backfillStopRequested) break;
+      const raidId = String(entry.raid_id ?? '');
+      if (!wanted.has(raidId)) continue;
+      wanted.delete(raidId);
+
+      // История называет босса и главу — по ним квест найдётся и тогда, когда
+      // пары из start.json нет (бой с телефона)
+      await updatePending(raidId, (e) => {
+        if (entry.boss_image) e.boss = String(entry.boss_image);
+        if (entry.chapter_name) e.chapter = String(entry.chapter_name);
+      });
+      const found = await takePendingQuest(raidId, false);
+      if (!found) {
+        await delayNextTry(raidId);
+        appendDebugCapture(repairMark(`repair-no-quest/${raidId}`));
+        continue;
+      }
+
+      reportBackfillProgress('import', `Recovering loot for ${entry.chapter_name || 'a battle'}…`, repaired, repaired + 1);
+      const loot = await fetchAndStoreHistoryDetail(tabId, raidId, found.questId, itemCatalog, names);
+      if (loot) {
+        await dropPending(raidId);
+        repaired++;
+        appendDebugCapture(repairMark(`repair-stored/${found.questId}/${raidId}`));
+      } else {
+        await delayNextTry(raidId);
+      }
+      await backfillSleep(HISTORY_DETAIL_DELAY);
+    }
+
+    // Прошли мимо: на странице уже номера меньше искомого, а его не встретили —
+    // значит в истории его нет и глубже он не найдётся. Те, что ещё старше
+    // нижнего номера страницы, продолжаем искать дальше.
+    if (pageIds.length && Math.min(...pageIds) < target) {
+      const floor = Math.min(...pageIds);
+      for (const raidId of [...wanted]) {
+        if (Number(raidId) < floor) continue;
+        wanted.delete(raidId);
+        const gone = await giveUpLater(raidId);
+        appendDebugCapture(repairMark(`repair-not-in-history/${raidId}${gone ? '/dropped' : ''}`));
+      }
+      if (!wanted.size) break;
+    }
+    await backfillSleep(HISTORY_PAGE_DELAY);
+  }
+
+  // Остаток — история оборвалась раньше, чем мы дошли до этих боёв (или упёрлись
+  // в предохранитель). Такие просто откладываем до следующего раза.
+  for (const raidId of wanted) {
+    await delayNextTry(raidId);
+    appendDebugCapture(repairMark(`repair-deeper/${raidId}`));
+  }
+  return { auto: true, repaired, stopped: backfillStopRequested };
+}
+
+// Заводить таймер не от чего: починка всё равно невозможна без открытой вкладки
+// игры, а эта вкладка сама подаёт признаки жизни — за игру переходов хватает с
+// запасом. Поэтому проверяем на её событиях, но не чаще раза в минуту.
+//
+// Боевые экраны не исключаем. Сначала так и было, но игра почти всё время и
+// есть бой: с таким условием починка не запускалась бы вовсе. Запросы к истории
+// идут мимо текущего экрана и бою не мешают — это тот же путь, которым ходит
+// бэкафилл, запускаемый руками посреди игры.
+let lastRepairCheck = 0;
+
+chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
+  if (!tab || !tab.url || !/^https?:\/\/game\.granbluefantasy\.jp\//.test(tab.url)) return;
+  if (info.status !== 'complete' && typeof info.url !== 'string') return;
+  if (backfillRunning) return;
+
+  const now = Date.now();
+  if (now - lastRepairCheck < REPAIR_CHECK_EVERY) return;
+  lastRepairCheck = now;
+
+  lostBattleIds().then(async (lost) => {
+    if (!lost.size) return;              // дешёвая часть: ни одного запроса к игре
+    if (!(await getGameUid(tabId))) return; // сессия игры ещё не поднялась
+    startBackfillJob(() => repairLostBattles(tabId));
+  }).catch(() => {});
+});
+
+function repairMark(what) {
+  return { ts: Date.now(), via: 'loot', method: 'MARK', url: 'gbf-helper://' + what, status: 200 };
 }
 
 // Работа запускается и живёт сама по себе, ответ уходит сразу. Итог окно
@@ -1699,6 +2277,38 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
 });
 
+// Слияние корзины квеста — та же логика, что на сервере (backend/server.js).
+// Бой пишется один раз и не меняется, поэтому сравнивать содержимое незачем:
+// хватает id. Расходятся записи с одним id только когда один и тот же бой
+// записан разными путями — живой перехват знает имена предметов, бэкафилл нет,
+// — и тогда берём ту, в которой сведений больше.
+function battleHasNames(rec) {
+  for (const k in rec) {
+    if (!/^\d+$/.test(k)) continue;
+    const chest = rec[k];
+    if (Array.isArray(chest) && chest.some((it) => it && it.name)) return true;
+  }
+  return false;
+}
+
+function battleScore(rec) {
+  if (!rec || typeof rec !== 'object') return -1;
+  return (battleHasNames(rec) ? 2 : 0) + (Number(rec.v) >= BACKFILL_VERSION ? 1 : 0);
+}
+
+function mergeQuestBucket(existing, incoming) {
+  const out = existing && typeof existing === 'object' ? { ...existing } : {};
+  if (!incoming || typeof incoming !== 'object') return out;
+  for (const battleId in incoming) {
+    if (!/^\d+$/.test(battleId)) continue;
+    const mine = out[battleId];
+    if (mine === undefined || battleScore(incoming[battleId]) > battleScore(mine)) {
+      out[battleId] = incoming[battleId];
+    }
+  }
+  return out;
+}
+
 // Auto download state from server once. Returns true on success so callers
 // know whether it's safe to mark the download as done.
 async function autoDownloadOnce() {
@@ -1708,6 +2318,10 @@ async function autoDownloadOnce() {
     const r = await callApi('/api/sync', null, syncState.token);
     if (r && r.data) {
       const updates = {};
+      // Читаем местные данные один раз: они нужны и для слияния корзин, и
+      // после него — для отправки боёв, которых на сервере не оказалось
+      const local = await new Promise(res => chrome.storage.local.get(null, res));
+      const lootPush = [];
 
       // Load CalcData
       if (r.data.calcData) {
@@ -1720,6 +2334,10 @@ async function autoDownloadOnce() {
       // (/resultmulti/content/detail/<id>), и ключ вида «../…» с сервера означал
       // бы запрос по чужому адресу от лица пользователя.
       if (r.data.lootData && typeof r.data.lootData === 'object') {
+        // Корзину с сервера сливаем с местной, а не подменяем ею: бои,
+        // записанные здесь и ещё не уехавшие на сервер, иначе пропали бы —
+        // ровно то, чем грешила загрузка раньше. Правило совпадения id то же,
+        // что на сервере: побеждает запись, в которой сведений больше.
         for (let k in r.data.lootData) {
           if (!/^\d+$/.test(k)) continue;
           const battles = r.data.lootData[k];
@@ -1728,7 +2346,12 @@ async function autoDownloadOnce() {
           for (const bId in battles) {
             if (/^\d+$/.test(bId)) clean[bId] = battles[bId];
           }
-          updates[k] = clean;
+          const merged = mergeQuestBucket(local[k], clean);
+          if (JSON.stringify(merged) !== JSON.stringify(local[k] || {})) updates[k] = merged;
+          // Бои, которых на сервере не было, отправляем обратно — иначе они
+          // остались бы только здесь до следующей записи в этот квест
+          const remoteMerged = mergeQuestBucket(clean, local[k]);
+          if (JSON.stringify(remoteMerged) !== JSON.stringify(clean)) lootPush.push(k);
         }
       }
 
@@ -1750,10 +2373,14 @@ async function autoDownloadOnce() {
         await new Promise(res => chrome.storage.local.set(updates, res));
       }
 
-      // Локальные крутки, которых на сервере не было, отправляем сразу:
+      // Локальные крутки и бои, которых на сервере не было, отправляем сразу:
       // suppressAutoUpload глушит только слушатель onChanged, явный вызов — нет
       for (const [key, period] of gachaPush) {
         await uploadGachaPeriod(key, period);
+      }
+      for (const questId of lootPush) {
+        const bucket = updates[questId] !== undefined ? updates[questId] : local[questId];
+        await uploadRaid(questId, bucket);
       }
     }
     return true;
@@ -1909,6 +2536,29 @@ async function doAutoUpload() {
 
 let calcUploadTimer = null;
 
+const RAID_UPLOAD_DELAY = 2000;
+const raidUploadQueue = new Set();
+let raidUploadTimer = null;
+
+function scheduleRaidUpload(questId) {
+  raidUploadQueue.add(questId);
+  clearTimeout(raidUploadTimer);
+  raidUploadTimer = setTimeout(flushRaidUploads, RAID_UPLOAD_DELAY);
+}
+
+async function flushRaidUploads() {
+  raidUploadTimer = null;
+  const ids = [...raidUploadQueue];
+  raidUploadQueue.clear();
+  if (!ids.length) return;
+  const cur = await chrome.storage.local.get(ids);
+  for (const id of ids) {
+    // Ключа уже нет — значит квест удалили (кнопка Clear), и серверу уходит
+    // null, как и раньше
+    await uploadRaid(id, cur[id] ?? null);
+  }
+}
+
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local' || suppressAutoUpload || !syncState.token) return;
 
@@ -1918,12 +2568,13 @@ chrome.storage.onChanged.addListener((changes, area) => {
     calcUploadTimer = setTimeout(uploadCalcData, 3000);
   }
 
-  // Raid data changed — upload only that specific raid immediately
+  // Корзина квеста изменилась — отправляем её, но не на каждую запись. Скан
+  // истории пишет бой за боем, и без задержки каждый из них гнал на сервер всю
+  // корзину целиком: сотни запросов за прогон, один больше другого, вплотную к
+  // лимиту сервера. Шлём через паузу после последней записи и по одному разу на
+  // квест, забирая из хранилища уже сложившееся состояние.
   for (let k in changes) {
-    if (/^\d+$/.test(k)) {
-      const newVal = changes[k].newValue ?? null;
-      uploadRaid(k, newVal);
-    }
+    if (/^\d+$/.test(k)) scheduleRaidUpload(k);
   }
 
   // Gacha data changed — заливаем только изменившиеся периоды. Весь трекер

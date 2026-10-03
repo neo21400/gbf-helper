@@ -18,16 +18,22 @@
   const NOISE_RE = /datadoghq|analytics|google|doubleclick/i;
   const MATCH = (url) => !!url && !STATIC_RE.test(url) && !NOISE_RE.test(url);
 
+  // Ответ экрана результата — это сначала весь его HTML на сотни килобайт, и
+  // только за ним данные боя с наградами. Под общим лимитом они отрезались
+  // целиком, поэтому для этих адресов лимит свой.
   const LIMIT = 200000;
-  const trim = (s) => (typeof s === 'string' && s.length > LIMIT)
-    ? s.slice(0, LIMIT) + '…[обрезано]' : (typeof s === 'string' ? s : null);
+  const RESULT_LIMIT = 2000000;
+  const RESULT_RE = /\/result(?:multi)?\/content\//;
+  const trim = (s, limit) => (typeof s === 'string' && s.length > limit)
+    ? s.slice(0, limit) + '…[обрезано]' : (typeof s === 'string' ? s : null);
 
   // Лог выгружается в файл и уходит в чужие руки вместе с разбором проблемы, а
   // /authentication несёт в теле подписанный токен сессии — по нему в аккаунт
   // войдут без пароля. Тела таких запросов не пишем вовсе: разбирать в них
   // нечего, адрес и код ответа для диагностики остаются.
   const SECRET_RE = /\/authentication|\/token|password/i;
-  const body = (url, s) => SECRET_RE.test(url || '') ? '[redacted]' : trim(s);
+  const body = (url, s) => SECRET_RE.test(url || '') ? '[redacted]'
+    : trim(s, RESULT_RE.test(url || '') ? RESULT_LIMIT : LIMIT);
 
   const post = (entry) => {
     try { window.postMessage({ command: 'DEBUG_CAPTURE', entry }, '*'); } catch (e) { }

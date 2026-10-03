@@ -12,7 +12,10 @@
 // пройти в игре по списку мультибоёв (Quests → Multiplayer) так, чтобы
 // подгрузились категории, выгрузить лог и достать оттуда пары quest_id/chapter_name.
 //
-// Снято 2026-08-13, 96 квестов.
+// Снято 2026-08-13 (96 квестов), пополнено 2026-10-03 — 97.
+//
+// (Hard)-версии рейдов Odious лежат не вместе с восемнадцатичеловечными, а в
+// своей категории: её отдаёт /rest/quest/multi/stage_detail/2/7/12074.
 const QUEST_NAME_TO_ID = {
   "Adversa Showdown": 300221,
   "Agastia (Impossible)": 305431,
@@ -80,6 +83,7 @@ const QUEST_NAME_TO_ID = {
   "Osiris (Impossible)": 305371,
   "Phronesis (Impossible)": 305251,
   "Prosperity Verboten: Belmervolk": 305711,
+  "Prosperity Verboten: Belmervolk (Hard)": 305771,
   "Ra (Impossible)": 305351,
   "Rage of Super Ultimate Bahamut": 305311,
   "Raphael's Test": 303081,
