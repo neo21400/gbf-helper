@@ -126,17 +126,31 @@ const ITEMS = {
   earthomegaanima:'Yggdrasil Omega Anima', windomegaanima:'Tiamat Omega Anima',
   lightomegaanima:'Luminiera Omega Anima', darkomegaanima:'Celeste Omega Anima',
   allotropicagate:'Allotropic Agate',
-  wheelwater:'Wheel of Aqua', wheelearth:'Wheel of Terra',
+  wheelfire:'Wheel of Ignis', wheelwater:'Wheel of Aqua', wheelearth:'Wheel of Terra',
+  wheelwind:'Wheel of Ventus', wheeldark:'Wheel of Tenebrae',
   fellcorefire:'Belmervolk Fellcore', fellcorewater:'Nihuyvintae Fellcore',
   fellcoreearth:'Narophirmidas Fellcore', fellcorewind:'Macutanmacar Fellcore',
   fellcorelight:'Papahlukruva Fellcore', fellcoredark:'Zamalvoch Fellcore',
   beliefjustice:'Belief in Justice', beliefhangedman:'Belief in The Hanged Man',
+  beliefdeath:'Belief in Death', belieftemperance:'Belief in Temperance',
+  beliefdevil:'Belief in The Devil',
   fireomega2omegaanima:'Shiva Omega Anima',
   wateromega2omegaanima:'Europa Omega Anima',
   earthomega2omegaanima:'Alexiel Omega Anima',
   windomega2omegaanima:'Grimnir Omega Anima',
   lightomega2omegaanima:'Metatron Omega Anima',
   darkomega2omegaanima:'Avatar Omega Anima',
+  fireomega3omegaanima:'Ira Omega Anima', wateromega3omegaanima:'Mare Omega Anima',
+  earthomega3omegaanima:'Arbos Omega Anima', windomega3omegaanima:'Aura Omega Anima',
+  lightomega3omegaanima:'Credo Omega Anima', darkomega3omegaanima:'Ater Omega Anima',
+  doomfiremissile:'Doomfire Missile', azurnallowater:'Azurn Allowater',
+  gildedcorpsehand:'Gilded Corpsehand', stoneofsealedtempest:'Stone of Sealed Tempest',
+  fruitofblightedknowledge:'Fruit of Blighted Knowledge', netherfellscrap:'Netherfell Scrap',
+  extinctionvestige:'Extinction Vestige', automagodplating:'Automagod Plating',
+  dragonslayersedge:"Dragonslayer's Edge", remnantsofthestarseasedge:"Remnants of the Star-Sea's Edge",
+  arbitrationcloth:'Arbitration Cloth', abominablereminder:'Abominable Reminder',
+  tomeofmartialsecrets:'Tome of Martial Secrets', tomeofesotericsecrets:'Tome of Esoteric Secrets',
+  tomeofvirtuosicsecrets:'Tome of Virtuosic Secrets',
   firesixdragon:'Smoldering Rubble', watersixdragon:'Abyssal Tragedy',
   earthsixdragon:'Insular Core', windsixdragon:'Gale Rock',
   lightsixdragon:'Thunderbolt Wheel', darksixdragon:'Todestrieb',
@@ -183,15 +197,19 @@ const GROUPS = {
   anima:    { type:'element', cat: CAT.anima, fire:'animafire', water:'animawater', earth:'animaearth', wind:'animawind', light:'animalight', dark:'animadark' },
   omegaanima: { type:'element', cat: CAT.anima, fire:'fireomegaanima', water:'wateromegaanima', earth:'earthomegaanima', wind:'windomegaanima', light:'lightomegaanima', dark:'darkomegaanima' },
   omega2omegaanima: { type:'element', cat: CAT.anima, fire:'fireomega2omegaanima', water:'wateromega2omegaanima', earth:'earthomega2omegaanima', wind:'windomega2omegaanima', light:'lightomega2omegaanima', dark:'darkomega2omegaanima' },
+  omega3omegaanima: { type:'element', cat: CAT.anima, fire:'fireomega3omegaanima', water:'wateromega3omegaanima', earth:'earthomega3omegaanima', wind:'windomega3omegaanima', light:'lightomega3omegaanima', dark:'darkomega3omegaanima' },
+  odiousitem: { type:'element', cat: CAT.anima, fire:'doomfiremissile', water:'azurnallowater', earth:'gildedcorpsehand', wind:'stoneofsealedtempest', light:'fruitofblightedknowledge', dark:'netherfellscrap' },
+  revansitem: { type:'element', cat: CAT.anima, fire:'extinctionvestige', water:'automagodplating', earth:'dragonslayersedge', wind:'remnantsofthestarseasedge', light:'arbitrationcloth', dark:'abominablereminder' },
+  masterytome: { type:'summon', cat: CAT.anima, 2040236:'tomeofesotericsecrets', 2040237:'tomeofvirtuosicsecrets', 2040238:'tomeofmartialsecrets', 2040239:'tomeofvirtuosicsecrets', 2040240:'tomeofesotericsecrets' },
   sixdragon: { type:'element', cat: CAT.anima, fire:'firesixdragon', water:'watersixdragon', earth:'earthsixdragon', wind:'windsixdragon', light:'lightsixdragon', dark:'darksixdragon' },
   sixdragonjewel: { type:'element', cat: CAT.anima, fire:'firesixdragonjewel', water:'watersixdragonjewel', earth:'earthsixdragonjewel', wind:'windsixdragonjewel', light:'lightsixdragonjewel', dark:'darksixdragonjewel' },
   t1anima:  { type:'element', cat: CAT.anima, fire:'firet1anima', water:'watert1anima', earth:'eartht1anima', wind:'windt1anima', light:'lightt1anima', dark:'darkt1anima' },
   t2anima:  { type:'element', cat: CAT.anima, fire:'firet2anima', water:'watert2anima', earth:'eartht2anima', wind:'windt2anima', light:'lightt2anima', dark:'darkt2anima' },
   primarchanima: { type:'element', cat: CAT.anima, fire:'michaelanima', water:'gabrielanima', earth:'urielanima', wind:'raphaelanima', light:['michaelanima','raphaelanima'], dark:['gabrielanima','urielanima'] },
   halos:    { type:'element', cat: CAT.anima, fire:'halofire', water:'halowater', earth:'haloearth', wind:'halowind', light:['halofire','halowind'], dark:['halowater','haloearth'] },
-  wheel:    { type:'element', cat: CAT.arcarum, water:'wheelwater', earth:'wheelearth' },
+  wheel:    { type:'element', cat: CAT.arcarum, fire:'wheelfire', water:'wheelwater', earth:'wheelearth', wind:'wheelwind', dark:'wheeldark' },
   fellcore: { type:'element', cat: CAT.arcarum, fire:'fellcorefire', water:'fellcorewater', earth:'fellcoreearth', wind:'fellcorewind', light:'fellcorelight', dark:'fellcoredark' },
-  belief:   { type:'summon', cat: CAT.arcarum, 2040236:'beliefjustice', 2040237:'beliefhangedman' },
+  belief:   { type:'summon', cat: CAT.arcarum, 2040236:'beliefjustice', 2040237:'beliefhangedman', 2040238:'beliefdeath', 2040239:'belieftemperance', 2040240:'beliefdevil' },
 };
 
 // Item Info for sorting and metadata
@@ -218,11 +236,11 @@ const ITEMS_INFO = {
 
 // ─── Evoker data ───────────────────────────────────────────────────────────────
 const UNITS = {
-  2040236: { name:'Justice - Maria Theresa',    element:'water' },
-  2040237: { name:'The Hanged Man - Caim',       element:'earth' },
-  2040238: { name:'Death - Nier',                element:'dark'  },
-  2040239: { name:'Temperance - Estarriola',     element:'wind'  },
-  2040240: { name:'The Devil - Fraux',           element:'fire'  },
+  2040236: { name:'Justice - Maria Theresa',    element:'water', transcend:true },
+  2040237: { name:'The Hanged Man - Caim',       element:'earth', transcend:true },
+  2040238: { name:'Death - Nier',                element:'dark', transcend:true  },
+  2040239: { name:'Temperance - Estarriola',     element:'wind', transcend:true  },
+  2040240: { name:'The Devil - Fraux',           element:'fire', transcend:true  },
   2040241: { name:'The Tower - Lobelia',         element:'earth' },
   2040242: { name:'The Star - Geisenborger',     element:'light' },
   2040243: { name:'The Moon - Haaselia',         element:'water' },
@@ -255,7 +273,8 @@ const MATERIALS = [
   { name:'Uncap Weapon 5*',              items:[{item:'newworldquartz',q:30},{group:'luster',q:70},{group:'veritas',q:170},{group:'sixdragon',q:30},{group:'arcarumfragment',q:30},{group:'astra',q:140},{group:'idean',q:130},{item:'eternitysand',q:3}] },
   { name:'Uncap Evoker 5*',             items:[{item:'sephiraevolite',q:1},{group:'gospel',q:50},{group:'luster',q:50},{item:'sephirastone',q:200},{item:'rupie',q:100000}] },
   { name:'Unlock 4th skill',             items:[{item:'sunlightstone',q:1},{item:'worldidean',q:100},{item:'newworldquartz',q:30},{item:'damascuscrystal',q:10}] },
-  { name:'Evoker Transcendence Stage 1 (6*)', items:[{group:'belief',q:40},{group:'wheel',q:8},{item:'allotropicagate',q:1},{item:'newworldquartz',q:20},{group:'fellcore',q:60},{group:'idean',q:120},{group:'astra',q:240},{item:'rupie',q:100000}] },
+  { name:'Evoker Transcendence Stage 1 (6*)', transcend:true, items:[{group:'belief',q:40},{group:'wheel',q:8},{item:'allotropicagate',q:1},{item:'newworldquartz',q:20},{group:'fellcore',q:60},{group:'idean',q:120},{group:'astra',q:240},{item:'rupie',q:100000}] },
+  { name:'Evoker Transcendence Stage 2',  transcend:true, items:[{group:'belief',q:60},{group:'wheel',q:10},{group:'omega3omegaanima',q:30},{group:'odiousitem',q:40},{group:'revansitem',q:60},{group:'masterytome',q:15},{item:'rupie',q:5000000}] },
 ];
 
 // ─── Application state ────────────────────────────────────────────────────────
@@ -354,11 +373,23 @@ function createImgEl(itemKey, size) {
 }
 
 // ─── Progress helpers ─────────────────────────────────────────────────────────
+// Transcendence is only out for some Evokers: the rest don't get those steps.
+// Steps keep their MATERIALS index either way, since progress is stored by it.
+function stepAvailable(unitKey, i) {
+  return !MATERIALS[i].transcend || !!UNITS[unitKey]?.transcend;
+}
+
+function lastStep(unitKey) {
+  let i = MATERIALS.length - 1;
+  while (i > 0 && !stepAvailable(unitKey, i)) i--;
+  return i;
+}
+
 function ensureProgress(unitKey) {
   if (!state.progress[unitKey]) {
     state.progress[unitKey] = {
       from: -1,
-      to: MATERIALS.length - 1,
+      to: lastStep(unitKey),
       fold: false,
       materials: Array.from({ length: MATERIALS.length }, () => ({})),
     };
@@ -367,6 +398,11 @@ function ensureProgress(unitKey) {
   while (state.progress[unitKey].materials.length < MATERIALS.length) {
     state.progress[unitKey].materials.push({});
   }
+  // Saved before the steps were hidden, the range may point past them
+  const p = state.progress[unitKey];
+  const last = lastStep(unitKey);
+  if (p.to > last) p.to = last;
+  if (p.from >= last) p.from = last - 1;
 }
 
 function getOwned(unitKey, stepIdx, itemKey) {
@@ -440,7 +476,7 @@ function computeMaterials(unitKey) {
   if (state.splitMats) {
     for (let i = start; i <= end; i++) {
       const step = MATERIALS[i];
-      if (!step) continue;
+      if (!step || !stepAvailable(unitKey, i)) continue;
       const buffer = {};
       for (const spec of step.items) {
         const resolved = resolveItemSpec(spec, unitKey);
@@ -464,7 +500,7 @@ function computeMaterials(unitKey) {
     const buffer = {};
     for (let i = start; i <= end; i++) {
       const step = MATERIALS[i];
-      if (!step) continue;
+      if (!step || !stepAvailable(unitKey, i)) continue;
       for (const spec of step.items) {
         const resolved = resolveItemSpec(spec, unitKey);
         for (const { itemKey, max, category } of resolved) {
@@ -578,7 +614,9 @@ function buildUnitCard(unitKey) {
   const fromSel = document.createElement('select');
   fromSel.id = `from-${unitKey}`;
   fromSel.innerHTML = '<option value="-1">-- Nothing --</option>';
-  MATERIALS.slice(0, -1).forEach((s, i) => {
+  const last = lastStep(unitKey);
+  MATERIALS.forEach((s, i) => {
+    if (i >= last || !stepAvailable(unitKey, i)) return;
     const o = document.createElement('option');
     o.value = i; o.textContent = s.name;
     fromSel.appendChild(o);
@@ -588,6 +626,7 @@ function buildUnitCard(unitKey) {
   const toSel = document.createElement('select');
   toSel.id = `to-${unitKey}`;
   MATERIALS.forEach((s, i) => {
+    if (!stepAvailable(unitKey, i)) return;
     const o = document.createElement('option');
     o.value = i; o.textContent = s.name;
     o.disabled = p.from >= i;
@@ -751,7 +790,7 @@ function bindUnitEvents(card, unitKey) {
     fromSel.addEventListener('change', () => {
       state.progress[unitKey].from = Number(fromSel.value);
       if (state.progress[unitKey].from >= state.progress[unitKey].to) {
-        state.progress[unitKey].to = Math.min(MATERIALS.length - 1, state.progress[unitKey].from + 1);
+        state.progress[unitKey].to = Math.min(lastStep(unitKey), state.progress[unitKey].from + 1);
       }
       saveState();
       rerenderUnit(unitKey);
