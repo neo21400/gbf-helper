@@ -3,7 +3,7 @@
 // Если папки нет — расширение работает как Loot Tracker + Evoker Calc.
 
 // Таблица «имя квеста → quest_id» для бэкафилла из истории боёв (см. файл)
-importScripts('quest-names.js');
+importScripts('remote-data.js', 'raids-data.js');
 
 // Разрешаем контент-скриптам доступ к chrome.storage.session
 // Без этого ADD_PENDING не будет записываться и RESOLVE_PENDING не найдет рейд
@@ -489,8 +489,8 @@ function ingestGachaResponse(url, bodyText, ts) {
 // самостоятельным ключом, его было бы не отличить от корзины квеста — и лут, и
 // синхронизация приняли бы его за неё.
 // ── Названия квестов, выученные у игры ───────────────────────────────────────
-// quest-names.js — снимок, сделанный руками, и он отстаёт от игры: вышедший
-// рейд в нём появляется только с обновлением расширения. Поэтому пары
+// questNames в data/raids.json — снимок, сделанный руками, и он отстаёт от
+// игры: вышедший рейд в нём появляется, только когда обновят файл. Поэтому пары
 // quest_id ↔ имя, которые игра присылает в списке мультибоёв, складываются
 // здесь и используются раньше снимка. Снимок остаётся на случай пустого
 // справочника — на свежей установке в списки игрок может и не заходить.
@@ -518,7 +518,7 @@ function learnQuestNames(entries) {
   return questNamesQueue;
 }
 
-// Имя квеста → id. Сначала выученное у игры, потом снимок в quest-names.js
+// Имя квеста → id. Сначала выученное у игры, потом снимок из data/raids.json
 async function questIdByName(name) {
   if (!name) return null;
   const r = await chrome.storage.local.get(QUEST_NAMES_KEY);
@@ -526,7 +526,8 @@ async function questIdByName(name) {
   if (map && typeof map === 'object') {
     for (const id in map) if (map[id] === name) return id;
   }
-  const known = QUEST_NAME_TO_ID[name];
+  const raids = await loadRaidsData();
+  const known = raids && raids.questNames[name];
   return known ? String(known) : null;
 }
 
@@ -907,8 +908,8 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
       // ── Названия квестов ────────────────────────────────────────────────
       // Игра сама называет свои рейды: /rest/quest/multi/stage_detail/… отдаёт
       // list[] с quest_id и quest_name. Это тот же источник, из которого снята
-      // таблица в quest-names.js, поэтому выученное ею и дополняется: вышедший
-      // рейд получает имя от игры, не дожидаясь обновления расширения.
+      // таблица questNames в data/raids.json, поэтому выученное ею и дополняется:
+      // вышедший рейд получает имя от игры, не дожидаясь обновления файла.
       //
       // Своих запросов для этого не делаем — ответ приходит сам, когда игрок
       // открывает список мультибоёв.
