@@ -28,6 +28,7 @@ let state = {
   lastMouseY: null,
   audioVolume: 0.5,
   audioRepeats: 3,
+  ignoreApShortage: false,
   jitterSettings: {
     mode: 'percent',
     percent: 15,
@@ -38,10 +39,11 @@ let state = {
   }
 };
 
-chrome.storage.local.get(['audioVolume', 'audioRepeats', 'jitterSettings'], (d) => {
+chrome.storage.local.get(['audioVolume', 'audioRepeats', 'jitterSettings', 'ignoreApShortage'], (d) => {
   if (d.audioVolume !== undefined) state.audioVolume = d.audioVolume;
   if (d.audioRepeats !== undefined) state.audioRepeats = d.audioRepeats;
   if (d.jitterSettings) state.jitterSettings = d.jitterSettings;
+  if (d.ignoreApShortage !== undefined) state.ignoreApShortage = !!d.ignoreApShortage;
 });
 
 // ── Позиция окна панели ─────────────────────────────
@@ -212,6 +214,7 @@ function handleClickerMessage(msg) {
       state.paused = false;
       state.currentSteps = msg.steps || state.currentSteps;
       if (msg.settings) state.jitterSettings = msg.settings;
+      if (msg.ignoreApShortage !== undefined) state.ignoreApShortage = !!msg.ignoreApShortage;
       state.repeatCount = msg.repeatCount || 1;
       state.currentRep = 0;
       state.currentStepIndex = 0;
@@ -222,7 +225,10 @@ function handleClickerMessage(msg) {
       await attachDebugger(targetTab.id);
 
       chrome.tabs.sendMessage(state.activeTabId, {
-        type: 'START_PLAY', steps: state.currentSteps, repeatCount: state.repeatCount
+        type: 'START_PLAY',
+        steps: state.currentSteps,
+        repeatCount: state.repeatCount,
+        ignoreApShortage: state.ignoreApShortage
       }).catch(() => { });
     });
     return;
@@ -249,6 +255,17 @@ function handleClickerMessage(msg) {
   if (msg.type === 'RESUME_PLAY') {
     state.paused = false;
     if (state.activeTabId) chrome.tabs.sendMessage(state.activeTabId, { type: 'RESUME_PLAY' }).catch(() => { });
+    return;
+  }
+
+  if (msg.type === 'UPDATE_IGNORE_AP') {
+    state.ignoreApShortage = !!msg.ignoreApShortage;
+    if (state.activeTabId) {
+      chrome.tabs.sendMessage(state.activeTabId, {
+        type: 'SET_IGNORE_AP',
+        ignoreApShortage: state.ignoreApShortage
+      }).catch(() => { });
+    }
     return;
   }
 

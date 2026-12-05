@@ -33,11 +33,14 @@ let jitterSettings = {
   flat: 300,
   speed: 1.0
 };
+let ignoreApShortage = false;
+let ignoreApFromRuntime = false;
 
 if (isExtensionAlive()) {
-  chrome.storage.local.get(['jitterSettings'], (d) => {
+  chrome.storage.local.get(['jitterSettings', 'ignoreApShortage'], (d) => {
     if (chrome.runtime.lastError) return;
     if (d.jitterSettings) jitterSettings = d.jitterSettings;
+    if (!ignoreApFromRuntime && d.ignoreApShortage !== undefined) ignoreApShortage = !!d.ignoreApShortage;
   });
 }
 
@@ -258,6 +261,7 @@ window.addEventListener('mouseup', (e) => {
 });
 
 function handleStamina() {
+  if (ignoreApShortage) return false;
   if (checkStaminaShortage()) {
     console.log("[GBF Helper] Стамина кончилась!");
     playingActive = false;
@@ -675,6 +679,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
 
   if (msg.type === 'START_PLAY') {
+    if (msg.ignoreApShortage !== undefined) {
+      ignoreApShortage = !!msg.ignoreApShortage;
+      ignoreApFromRuntime = true;
+    }
     if (!playingActive) {
       currentSessionOffsets = {}; // Сброс рандома
       playPattern(
@@ -716,6 +724,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.type === 'SET_JITTER') {
     if (msg.settings) jitterSettings = msg.settings;
   }
+  if (msg.type === 'SET_IGNORE_AP') {
+    ignoreApShortage = !!msg.ignoreApShortage;
+    ignoreApFromRuntime = true;
+  }
 
   if (msg.type === 'RECHECK_STATE') checkState();
 
@@ -736,6 +748,11 @@ function checkState() {
       lastClickTime = state.lastClickTime;
       document.removeEventListener('mousedown', clickHandler, true);
       document.addEventListener('mousedown', clickHandler, true);
+    }
+
+    if (state.ignoreApShortage !== undefined) {
+      ignoreApShortage = !!state.ignoreApShortage;
+      ignoreApFromRuntime = true;
     }
 
     if (state.playing) {

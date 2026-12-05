@@ -300,7 +300,13 @@ btnPlay.addEventListener('click', () => {
         }
         const count = parseInt(repeatInput.value) || 1;
         totalRepsText.textContent = count;
-        sendToBackground({ type: 'START_PLAY', steps, repeatCount: count, settings: getCurrentJitterSettings() });
+        sendToBackground({
+            type: 'START_PLAY',
+            steps,
+            repeatCount: count,
+            settings: getCurrentJitterSettings(),
+            ignoreApShortage: !!document.getElementById('ignore-ap')?.checked
+        });
     } else {
         isPlaying = false;
         isPaused = false;
@@ -473,12 +479,21 @@ const audioVolumeSlider = document.getElementById('audio-volume');
 const audioVolumeLabel = document.getElementById('volume-label');
 const audioRepeatsInput = document.getElementById('audio-repeats');
 
-chrome.storage.local.get(['audioVolume', 'audioRepeats'], (d) => {
+const ignoreApInput = document.getElementById('ignore-ap');
+
+chrome.storage.local.get(['audioVolume', 'audioRepeats', 'ignoreApShortage'], (d) => {
     const vol = d.audioVolume !== undefined ? d.audioVolume : 0.5;
     const reps = d.audioRepeats !== undefined ? d.audioRepeats : 3;
     if (audioVolumeSlider) audioVolumeSlider.value = vol;
     if (audioVolumeLabel) audioVolumeLabel.textContent = Math.round(vol * 100) + '%';
     if (audioRepeatsInput) audioRepeatsInput.value = reps;
+    if (ignoreApInput) ignoreApInput.checked = !!d.ignoreApShortage;
+});
+
+ignoreApInput?.addEventListener('change', () => {
+    const ignoreApShortage = !!ignoreApInput.checked;
+    chrome.storage.local.set({ ignoreApShortage });
+    sendToBackground({ type: 'UPDATE_IGNORE_AP', ignoreApShortage });
 });
 
 audioVolumeSlider?.addEventListener('input', () => {

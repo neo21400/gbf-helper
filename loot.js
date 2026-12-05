@@ -1503,14 +1503,19 @@ window.onload = async (e) => {
             redrawAfterNames();
         }
 
+        let lootChanged = false;
         for (let k in changes) {
             if (/^\d+$/.test(k)) {
+                lootChanged = true;
                 raidData[k] = changes[k].newValue || {};
                 if (favoriteRaids.includes(parseInt(k))) {
                     shouldUpdateFavorites = true;
                 }
             }
         }
+        // В storage.local пишут и шаги кликера, и позиции окон, и ходы Arcarum —
+        // переиндексировать весь лут на каждую такую запись незачем
+        if (!lootChanged) return;
         indexItems(raidData);
 
         if (currentRaidId && changes[currentRaidId]) {

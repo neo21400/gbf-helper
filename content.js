@@ -1,42 +1,3 @@
-// ── Блокировка аналитики и очистка консоли ────────────
-(function () {
-  const blockedDomains = ['datadoghq.com', 'analytics.mbga.jp', 'session-replay.browser-intake-datadoghq.com'];
-
-  // 1. Блокируем XHR (XMLHttpRequest)
-  const oxhr = window.XMLHttpRequest.prototype.open;
-  window.XMLHttpRequest.prototype.open = function (method, url) {
-    if (typeof url === 'string' && blockedDomains.some(d => url.includes(d))) {
-      this.isBlocked = true;
-      return;
-    }
-    return oxhr.apply(this, arguments);
-  };
-  const sxhr = window.XMLHttpRequest.prototype.send;
-  window.XMLHttpRequest.prototype.send = function () {
-    if (this.isBlocked) return;
-    return sxhr.apply(this, arguments);
-  };
-
-  // 2. Блокируем Fetch API
-  const ofetch = window.fetch;
-  window.fetch = function (url, options) {
-    if (typeof url === 'string' && blockedDomains.some(d => url.includes(d))) {
-      return Promise.resolve(new Response(null, { status: 204 }));
-    }
-    return ofetch.apply(this, arguments);
-  };
-
-  // 3. Фильтруем консоль от ошибок этих запросов
-  const oerror = console.error;
-  console.error = function () {
-    const msg = arguments[0];
-    if (typeof msg === 'string' && blockedDomains.some(d => msg.includes(d))) return;
-    return oerror.apply(this, arguments);
-  };
-
-  console.log('[GBF] Аналитика Datadog/MBGA заблокирована. Консоль будет чище.');
-})();
-
 // ── Защита от «Extension context invalidated» ────────────
 // После обновления или перезагрузки расширения старый content-скрипт остаётся
 // жить на уже открытой странице, но его chrome.runtime уже мёртв — любой вызов
@@ -86,13 +47,13 @@ function safeSend(msg) {
   }
 }
 
-// Отправка с ответом — возвращает null, если контекст мёртв
+// Отправка с ответом — возвращает null при ошибке доставки
 async function safeSendAsync(msg) {
   if (!isExtensionAlive()) { handleContextLoss(); return null; }
   try {
     return await chrome.runtime.sendMessage(msg);
   } catch (e) {
-    handleContextLoss();
+    if (!isExtensionAlive()) handleContextLoss();
     return null;
   }
 }
@@ -156,9 +117,6 @@ window.addEventListener('message', (event) => {
 
     if (data.command) {
         switch (data.command) {
-            case "MESSAGE":
-                console.log(data.message);
-                break;
             case "GACHA_CAPTURE": {
                 // Сообщение пришло из мира страницы, доверять ему нельзя:
                 // пропускаем только ожидаемые поля и ограничиваем размер.
@@ -198,6 +156,15 @@ window.addEventListener('message', (event) => {
                         response: str(e.response, 2000100),
                     },
                 });
+                break;
+            }
+            case "ARCARUM_CAPTURE": {
+                // Ответ экспедиции из arcarum-hook.js. Разбирает фон и берёт
+                // из него только числа и флаги, здесь — только адрес и размер
+                const url = typeof data.url === 'string' ? data.url.slice(0, 300) : '';
+                if (!/^https?:\/\/[^/]+\/(rest\/)?arcarum3\/dungeon\//.test(url)) return;
+                if (typeof data.response !== 'string' || data.response.length > 1500000) return;
+                safeSend({ type: 'ARCARUM_CAPTURED', url, response: data.response });
                 break;
             }
             case "ADD_PENDING": {
@@ -263,57 +230,48 @@ window.addEventListener('message', (event) => {
                 safeSend({ type: 'PENDING_BROKEN', raidId });
                 break;
             }
-            case "RESOLVE_PENDING":
+            case "RESOLVE_PENDING": {
                 console.log("[GBF Loot] RESOLVE_PENDING", data);
-                dbgMark("resolve-received/" + data.raid_id);
-                if (!GBF_ID_RE.test(String(data.raid_id ?? ''))) return;
-                safeSendAsync({ type: 'PENDING_TAKE', raidId: String(data.raid_id) }).then(found => {
-                    if (!found || !GBF_ID_RE.test(String(found.questId ?? ''))) {
-                        console.log("[GBF Loot] Raid ID could not be found! Either it was already processed or the quest behind it is unknown.");
-                        dbgMark("resolve-no-pending/" + data.raid_id);
-                        return;
+                const raidId = String(data.raid_id ?? '');
+                if (!GBF_ID_RE.test(raidId)) return;
+                dbgMark("resolve-received/" + raidId);
+                // Здесь только разбор: сообщение пришло из мира страницы, поэтому
+                // пропускаем лишь ожидаемые поля. Квест боя и запись в корзину —
+                // в фоне (LOOT_STORE): туда же пишут бэкафилл и синхронизация, и
+                // запись мимо их общей очереди затирала бы чужие бои.
+                const loot = {};
+                for (let key in data.loot) {
+                    if (!/^\d{1,3}$/.test(key)) continue;
+                    if (data.loot[key] && typeof data.loot[key] === 'object' && Object.keys(data.loot[key]).length > 0) {
+                        loot[key] = Object.values(data.loot[key])
+                            .filter(item => item && typeof item === 'object')
+                            .slice(0, 200)
+                            .map(itemMap);
                     }
-                    const r = String(found.questId);
-                    chrome.storage.local.get({ [r]: {} }).then(t => {
-                        t = t[r];
-                        const loot = {};
-                        for (let key in data.loot) {
-                            if (!/^\d{1,3}$/.test(key)) continue;
-                            if (data.loot[key] && typeof data.loot[key] === 'object' && Object.keys(data.loot[key]).length > 0) {
-                                loot[key] = Object.values(data.loot[key]).map(itemMap);
-                            }
-                        }
-                        if (Array.isArray(data.artifacts)) {
-                            data.artifacts.forEach((a) => {
-                                if (!a || typeof a !== 'object') return;
-                                if (!loot[90]) loot[90] = [];
-                                loot[90].push({
-                                    name: String(a.name ?? '').slice(0, 120),
-                                    details: String(a.artifact_param ?? '').slice(0, 200)
-                                });
-                            });
-                        }
-                        t[data.raid_id] = loot;
-                        chrome.storage.local.set({ [r]: t });
-                        dbgMark("stored-" + found.via + "/" + r + "/" + data.raid_id);
-                        // Награды пришли, а сундуков в них нет. Бой записан (это
-                        // по-прежнему кил), но перечитать его из истории стоит:
-                        // живой перехват мог застать результат уже пустым.
-                        if (!Object.keys(loot).length) {
-                            safeSend({ type: 'PENDING_BROKEN', raidId: String(data.raid_id), questId: r });
-                        }
+                }
+                if (Array.isArray(data.artifacts)) {
+                    data.artifacts.slice(0, 200).forEach((a) => {
+                        if (!a || typeof a !== 'object') return;
+                        if (!loot[90]) loot[90] = [];
+                        loot[90].push({
+                            name: String(a.name ?? '').slice(0, 120),
+                            details: String(a.artifact_param ?? '').slice(0, 200)
+                        });
                     });
+                }
+                safeSendAsync({ type: 'LOOT_STORE', raidId, loot }).then(res => {
+                    if ((!res || res.error === 'write failed') && isExtensionAlive()) {
+                        safeSend({ type: 'PENDING_BROKEN', raidId });
+                    }
                 });
                 break;
+            }
             case "BATTLE_WIN":
                 // Полезной нагрузки нет — только сам факт, поэтому проверять
                 // тут нечего: обработчики ничего из сообщения не читают
                 for (const fn of battleWinHandlers) {
                     try { fn(); } catch (e) { /* один модуль не мешает другим */ }
                 }
-                break;
-            case "UPDATE_ICON":
-                // Not updating icon for now as requested
                 break;
         }
     }

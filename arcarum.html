@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>GBF Helper — Arcarum Route</title>
+  <link rel="icon" type="image/png" href="icon.png">
+  <link rel="stylesheet" href="assets/vendor/inter/inter.css">
+  <link rel="stylesheet" href="assets/theme.css">
+  <script src="assets/theme.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body { height: 100%; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      margin: 0;
+      font-size: 13px;
+      display: flex;
+      flex-direction: column;
+    }
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--surface-5); border-radius: 3px; }
+
+    /* ── Шапка: откуда карта и что с туманом ───────────── */
+    header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+    h1 { font-size: 15px; font-weight: 700; color: var(--accent); margin: 0; letter-spacing: .3px; white-space: nowrap; }
+    #source { flex: 1; color: var(--text-4); font-size: 12px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .badge {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: .5px;
+      padding: 3px 7px;
+      border-radius: 3px;
+      white-space: nowrap;
+      border: 1px solid var(--border);
+      background: var(--surface-3);
+      color: var(--text-3);
+    }
+    .badge.ok { background: var(--ok-tint); color: var(--ok-soft); border-color: var(--ok-border); }
+    .badge.warn { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
+    .badge.bad { background: var(--danger-tint-2); color: var(--danger-soft); border-color: var(--danger); }
+
+    main { flex: 1; display: flex; min-height: 0; }
+
+    /* ── Карта ──────────────────────────────────────────── */
+    .map-col { flex: 1; display: flex; flex-direction: column; min-width: 0; padding: 10px; gap: 8px; }
+    .map-wrap {
+      flex: 1;
+      position: relative;
+      min-height: 200px;
+      background: var(--bg-sunk);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
+    #empty {
+      position: absolute; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      text-align: center; padding: 30px; color: var(--text-4); line-height: 1.6;
+    }
+    #empty[hidden] { display: none; }
+    #tip {
+      position: absolute;
+      pointer-events: none;
+      background: var(--surface-4);
+      border: 1px solid var(--border-3);
+      color: var(--text-hi);
+      font-size: 11px;
+      padding: 4px 7px;
+      border-radius: 4px;
+      white-space: nowrap;
+      box-shadow: 0 2px 6px var(--shadow-2);
+    }
+    #tip[hidden] { display: none; }
+    #tip.multi { white-space: pre; line-height: 1.45; }
+    #btn-fit { position: absolute; top: 8px; right: 8px; }
+    #btn-fit[hidden] { display: none; }
+
+    .map-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 12px; color: var(--text-3); }
+    .seg { display: inline-flex; border: 1px solid var(--border-2); border-radius: 4px; overflow: hidden; }
+    .seg label { padding: 3px 8px; cursor: pointer; border-right: 1px solid var(--border-2); }
+    .seg label:last-child { border-right: 0; }
+    .seg input { display: none; }
+    .seg label:has(input:checked) { background: var(--accent-tint-2); color: var(--text-hi); }
+    .preview { display: inline-flex; align-items: center; gap: 6px; flex: 1; min-width: 180px; }
+    .preview input { flex: 1; }
+    #legend { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11px; color: var(--text-4); }
+    .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+
+    /* ── Панель справа ──────────────────────────────────── */
+    aside {
+      width: 350px;
+      flex-shrink: 0;
+      overflow-y: auto;
+      padding: 10px 12px 14px 4px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+    .card h2 {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-4);
+      text-transform: uppercase;
+      letter-spacing: .5px;
+      margin: 0 0 8px;
+    }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 6px 0; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+    .field { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--text-3); }
+    .field .src { color: var(--muted); font-size: 10px; }
+    label.check { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; color: var(--text-2); }
+    input[type=number], select, textarea {
+      background: var(--surface-2);
+      border: 1px solid var(--border-2);
+      color: var(--text);
+      border-radius: 4px;
+      padding: 4px 6px;
+      font: inherit;
+    }
+    input[type=number] { width: 100%; }
+    input[type=number]:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+    textarea { width: 100%; min-height: 70px; font: 11px/1.3 ui-monospace, Consolas, monospace; resize: vertical; }
+
+    .btn {
+      background: var(--surface-3);
+      border: 1px solid var(--border-2);
+      color: var(--text-2);
+      padding: 4px 10px;
+      border-radius: 4px;
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .btn:hover:not(:disabled) { background: var(--surface-5); color: var(--text-hi); border-color: var(--border-4); }
+    .btn:disabled { opacity: .5; cursor: default; }
+    #btn-run {
+      width: 100%;
+      padding: 9px;
+      font-size: 14px;
+      font-weight: 600;
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--on-solid);
+    }
+    #btn-run:hover:not(:disabled) { filter: brightness(1.1); background: var(--accent); color: var(--on-solid); }
+
+    .hint { color: var(--text-4); font-size: 11px; line-height: 1.45; }
+    .msg { padding: 6px 8px; border-radius: 4px; margin-top: 8px; font-size: 12px; line-height: 1.4; }
+    .msg.err { background: var(--danger-tint-2); color: var(--danger-soft); }
+    .msg.ok { background: var(--ok-tint); color: var(--ok-soft); }
+    .msg.warn { background: var(--warn-bg); color: var(--warn); }
+    .msg[hidden] { display: none; }
+
+    #situation { font-size: 12px; color: var(--text-2); line-height: 1.5; }
+    #situation p { margin: 0 0 4px; }
+
+    .weights { display: grid; grid-template-columns: 1fr 56px 56px; gap: 4px 8px; align-items: center; font-size: 11px; color: var(--text-3); }
+    .weights .head { color: var(--text-4); font-size: 10px; text-transform: uppercase; letter-spacing: .4px; }
+    .goal { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; margin-bottom: 8px; }
+    .goal:not(.with-type) .field:first-child { grid-column: 1 / -1; }
+    .goal .field[hidden] { display: none; }
+    #goal-info { margin: 6px 0 8px; }
+    .moves { display: flex; align-items: center; gap: 8px; }
+    .moves input[type=number] { width: 64px; }
+    .moves input[type=number]:disabled { opacity: .55; }
+    #must-end-row[hidden] { display: none; }
+    .checks { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+
+    /* Вкладки настроек */
+    .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); margin: -2px -2px 10px; }
+    .tab {
+      background: none; border: 0; border-bottom: 2px solid transparent;
+      color: var(--text-4); font: inherit; font-size: 12px; padding: 5px 10px; cursor: pointer;
+    }
+    .tab:hover { color: var(--text-2); }
+    .tab.active { color: var(--text-hi); border-bottom-color: var(--accent); }
+    .pane[hidden] { display: none; }
+    .shop { padding: 6px 0; border-top: 1px solid var(--border-soft); }
+    .shop:first-child { border-top: 0; padding-top: 0; }
+    .shop-head { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-2); }
+    .shop-head b { color: var(--text-hi); }
+    .shop-head .muted { flex: 1; font-size: 11px; }
+    .shop-head .btn { padding: 2px 8px; font-size: 11px; }
+    .shop ul { list-style: none; margin: 4px 0 0; padding: 0; font-size: 11px; }
+    .shop li { display: flex; gap: 8px; padding: 1px 0; color: var(--text-2); }
+    .shop li .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .shop li .price { color: var(--text-3); white-space: nowrap; }
+    .shop li.sold { color: var(--text-4); text-decoration: line-through; }
+    .shop li.short .price { color: var(--warn); }
+    .shop-none { font-size: 11px; color: var(--text-4); margin-top: 6px; }
+    .sub { margin-top: 12px; font-size: 11px; font-weight: 600; color: var(--text-4); text-transform: uppercase; letter-spacing: .5px; }
+    #goal-detour-field[hidden] { display: none; }
+    .pass { color: var(--text-4); font-style: italic; }
+    .weights input { padding: 2px 4px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+    th, td { padding: 3px 5px; border-bottom: 1px solid var(--border-soft); text-align: left; }
+    th { color: var(--text-4); font-weight: 500; font-size: 11px; }
+    tbody tr:hover { background: var(--surface-3); }
+    tbody tr.done td { opacity: .4; }
+    tbody tr.next td { font-weight: 600; color: var(--text-hi); }
+    .gain { color: var(--ok-soft); font-weight: 700; }
+    .fog { color: var(--danger-soft); font-weight: 700; }
+    .num { text-align: right; }
+    .muted { color: var(--text-4); }
+
+    details summary { cursor: pointer; color: var(--text-3); font-size: 12px; }
+
+    @media (max-width: 760px) {
+      main { flex-direction: column; overflow-y: auto; }
+      .map-col { min-height: 420px; }
+      aside { width: auto; overflow: visible; padding: 0 10px 14px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Arcarum Route</h1>
+    <div id="source">No map yet</div>
+    <span class="badge" id="badge">—</span>
+  </header>
+
+  <main>
+    <div class="map-col">
+      <div class="map-wrap" id="map-wrap">
+        <canvas id="map"></canvas>
+        <div id="empty">
+          Open the expedition map in the game tab —<br>
+          the planner picks it up from the game's own responses.<br>
+          <span class="hint">If the tab was open before the extension updated, reload it (F5) once.</span>
+        </div>
+        <div id="tip" hidden></div>
+        <button class="btn" id="btn-fit" hidden title="Show the whole map">⤢ Fit</button>
+      </div>
+      <div class="map-bar">
+        <span>Click sets:</span>
+        <span class="seg" id="click-mode">
+          <label><input type="radio" name="click" value="info" checked>Nothing</label>
+          <label><input type="radio" name="click" value="dest">Destination</label>
+          <label><input type="radio" name="click" value="start">Start</label>
+          <label><input type="radio" name="click" value="danger">Avoid node</label>
+        </span>
+        <span class="preview">Miasma after move <b id="preview-label">0</b><input type="range" id="preview" min="0" max="20" value="0"></span>
+      </div>
+      <div id="legend"></div>
+    </div>
+
+    <aside>
+      <!-- То, что трогают каждый ход: цель, сколько ходов, расчёт и маршрут -->
+      <div class="card">
+        <div class="goal">
+          <label class="field">Goal
+            <select id="goal">
+              <option value="max">Collect the most</option>
+              <option value="circle">Into the safe circle</option>
+              <option value="type">To the nearest space of a type</option>
+              <option value="node">To a space I pick on the map</option>
+            </select>
+          </label>
+          <label class="field" id="goal-type-field" hidden>Type
+            <select id="goal-type">
+              <option value="7">Healing</option>
+              <option value="8">Shop</option>
+              <option value="5">Event</option>
+              <option value="6">Chest</option>
+              <option value="2">Battle</option>
+              <option value="10">Special</option>
+              <option value="3">Strong foe</option>
+              <option value="4">Ruler</option>
+              <option value="11">Terrifying foe</option>
+              <option value="1">Boss</option>
+              <option value="9">Teleporter</option>
+            </select>
+          </label>
+        </div>
+        <div class="grid2">
+          <div class="field">Moves to plan
+            <div class="moves">
+              <label class="check"><input type="checkbox" id="steps-auto" checked> Auto</label>
+              <input type="number" id="steps" min="1" max="40" value="20">
+            </div>
+            <span class="src" id="steps-src"></span>
+          </div>
+          <label class="field" id="goal-detour-field" hidden>Detour, extra moves
+            <input type="number" id="goal-detour" min="0" max="20" step="1" value="4">
+            <span class="src">0 = the fastest way</span></label>
+        </div>
+        <div class="row" id="must-end-row">
+          <label class="check"><input type="checkbox" id="must-end" checked> End where the miasma won&rsquo;t reach</label>
+        </div>
+        <div id="goal-info" class="hint" hidden></div>
+        <button id="btn-run" disabled>Calculate route</button>
+        <div class="row" style="margin-top:8px">
+          <label class="check"><input type="checkbox" id="auto-run"> Recalculate after every move</label>
+        </div>
+        <div id="run-msg" class="msg" hidden></div>
+        <div id="result"></div>
+        <div class="row" id="result-actions" hidden>
+          <button class="btn" id="btn-copy">Copy route</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Situation</h2>
+        <div id="situation">—</div>
+      </div>
+
+      <!-- Что было в магазинах: игра показывает ассортимент только внутри -->
+      <div class="card" id="shops-card" hidden>
+        <h2>Shops <span id="coins" class="muted"></span></h2>
+        <div id="shops"></div>
+      </div>
+
+      <!-- Настройки, которые меняют редко, — по вкладкам -->
+      <div class="card">
+        <div class="tabs" role="tablist">
+          <button class="tab" data-tab="search" role="tab">Search</button>
+          <button class="tab" data-tab="miasma" role="tab">Miasma</button>
+          <button class="tab" data-tab="spaces" role="tab">Spaces</button>
+          <button class="tab" data-tab="data" role="tab">Data</button>
+        </div>
+
+        <div class="pane" data-pane="search">
+          <label class="field">Search depth
+            <select id="beam">
+              <option value="3000">Fast</option>
+              <option value="15000" selected>Normal</option>
+              <option value="60000">Thorough</option>
+            </select>
+            <span class="src">Thorough rarely finds more and takes a few seconds</span>
+          </label>
+          <div class="checks">
+            <label class="check"><input type="checkbox" id="hard"> Never step into miasma</label>
+            <label class="check"><input type="checkbox" id="use-all"> Use every planned move</label>
+            <label class="check"><input type="checkbox" id="teleport"> Teleporters link to each other (1 move — not confirmed)</label>
+          </div>
+        </div>
+
+        <div class="pane" data-pane="miasma" hidden>
+          <div class="hint" style="margin-bottom:6px">Damage per move ending in miasma, % of every ally&rsquo;s max HP:</div>
+          <div class="grid2">
+            <label class="field">Stage 1, shrinking <input type="number" id="dmg1s" step="1" min="0" max="100" value="10">
+              <span class="src">not seen yet — a guess</span></label>
+            <label class="field">Stage 1, closed <input type="number" id="dmg1c" step="1" min="0" max="100" value="20">
+              <span class="src">not seen yet — a guess</span></label>
+            <label class="field">Stage 2, shrinking <input type="number" id="dmg2s" step="1" min="0" max="100" value="15">
+              <span class="src">seen in a log</span></label>
+            <label class="field">Stage 2, closed <input type="number" id="dmg2c" step="1" min="0" max="100" value="30">
+              <span class="src">seen in a log</span></label>
+          </div>
+          <div class="grid2" style="margin-top:8px">
+            <label class="field">One bonus node is worth (% HP) <input type="number" id="hp-per-node" step="1" min="0" value="10">
+              <span class="src">0 = damage doesn&rsquo;t matter</span></label>
+            <label class="field">Safety margin (moves) <input type="number" id="margin" step="1" min="0" max="3" value="0">
+              <span class="src">expect the miasma this much earlier</span></label>
+          </div>
+          <div class="hint" style="margin-top:6px">Healing spaces give 30% back. Routes that would wipe the party are never suggested.</div>
+          <div class="row" style="margin-top:8px">
+            <button class="btn" id="btn-clear-avoid" disabled>Clear avoided nodes</button>
+          </div>
+        </div>
+
+        <div class="pane" data-pane="spaces" hidden>
+          <div class="hint" style="margin-bottom:6px">Points for the first visit (negative = avoid) and the moves it takes. An event takes two when you take its offer or fight; the route may also walk through one and leave it for one move. Going back to a visited space always takes one.</div>
+          <div class="weights" id="weights"></div>
+          <div class="row"><button class="btn" id="btn-weights-reset">Reset to defaults</button></div>
+        </div>
+
+        <div class="pane" data-pane="data" hidden>
+          <div class="row">
+            <button class="btn" id="btn-live" disabled>Use live game data</button>
+            <label class="btn">Load file…<input type="file" id="file" accept=".json,application/json" hidden></label>
+          </div>
+          <div class="hint">A Loot Tracker debug capture is replayed move by move, or load a single game response with the map.</div>
+          <div class="row" id="replay-row" hidden>
+            <input type="range" id="replay" min="0" max="0" value="0" style="flex:1">
+            <span id="replay-label" class="muted"></span>
+          </div>
+          <div id="data-msg" class="msg" hidden></div>
+          <div class="sub">Miasma log · <span id="log-count">0</span> entries</div>
+          <div class="hint" style="margin:4px 0 6px">Every miasma change — turn, node, circle fields, damage taken. Nothing about your account. Export it after a run on another map or pattern to check the circle model.</div>
+          <div class="row">
+            <button class="btn" id="btn-log-export" disabled>⬇ Export</button>
+            <button class="btn" id="btn-log-clear" disabled>🗑 Clear</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script src="arcarum-core.js"></script>
+  <script src="arcarum.js"></script>
+</body>
+</html>

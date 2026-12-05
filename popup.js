@@ -27,6 +27,11 @@ document.getElementById('btn-gacha').onclick = () => {
     window.close();
 };
 
+document.getElementById('btn-arcarum').onclick = () => {
+    chrome.runtime.sendMessage({ type: 'OPEN_ARCARUM' });
+    window.close();
+};
+
 // --- Theme picker ---
 // Выбор темы общий для всех окон: assets/theme.js кладёт его в
 // chrome.storage.sync, а уже открытые окна перекрашиваются сами по onChanged.
@@ -135,9 +140,11 @@ function setStatus(msg, isError = false) {
 }
 
 chrome.runtime.sendMessage({ type: 'SYNC_GET_STATE' }, (state) => {
+    // Фон мог не ответить (перезапускается) — тогда поля просто остаются пустыми
+    if (chrome.runtime.lastError || !state) return;
     if (state.username) elUser.value = state.username;
     // Пароль намеренно не сохраняется и не автозаполняется
-    if (state.token) {
+    if (state.signedIn) {
         setStatus(`Signed in as ${state.username}`);
     } else {
         setStatus('Not signed in');

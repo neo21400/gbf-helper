@@ -5,6 +5,7 @@ A browser extension for Granblue Fantasy bundling several independent tools:
 * **Loot Tracker** — records raid drops automatically and shows them in a separate window (favorites, pinning, JSON export/import), and can backfill battles it missed — on mobile, say — from your own battle history.
 * **Evoker Calculator** — tracks remaining materials for every Evoker crafting stage, with optional sync to a server.
 * **Gacha Tracker** — records pulls automatically: periods, spark counter, dropped SSRs, weapon → character resolution, a banner saved as a picture, JSON export/import.
+* **Arcarum Route** — plans a route through an Arcarum expedition (Allotropic Microcosm): the most guidebook-bonus spaces in the moves you have, with the shrinking miasma circle forecast move by move.
 * **Auto-Clicker** *(optional)* — records and replays click macros with jitter, captcha/low-AP detection, and sound alerts.
 
 ## Screenshots
@@ -52,6 +53,26 @@ Click the extension icon in the toolbar — the popup menu opens the tool you ne
 
 The Loot and Gacha trackers need the game tab open — they read the game's own responses, so keep `game.granbluefantasy.jp` running while you play.
 
+## Arcarum Route
+
+Open the expedition map in the game, then **Arcarum Route** from the menu. The window follows the game on its own — every move, the miasma, your party's HP — and with **Recalculate after every move** on it always shows the best route from where you stand: the most battle, event and chest spaces (the ones that give guidebook effects) within the moves you plan for.
+
+Once the miasma appears, the planner knows which space it will cover on which move, so it loots outside the circle while that is still safe, gets back in before the miasma arrives, and ends where the current stage can't reach. A move that ends in the miasma costs every party member a share of max HP — set in the window, 15% while stage 2 is shrinking and 30% after it closes as seen in play — and the planner weighs that against the spaces it gains. Routes that would wipe the party are never suggested.
+
+The **Goal** at the top picks where the route has to end: anywhere (collect the most), inside the safe circle, at a space you click on the map, or at the nearest space of a type — healing, a shop, an event and so on. For the last two you set how many extra moves a detour may take; the route stops when it arrives. Moves are counted the way the game counts them: an event whose offer or fight you take costs two, and the planner may also walk through an event and leave it for one.
+
+**Moves to plan** is on **Auto** by default. A run goes in phases of fixed length — 9 calm moves, 20 while the first circle shrinks, 9 while it stays closed, 20 for the second — and Auto plans for whatever is left of the current one, so you never have to type 9 or 20 yourself. Untick it to set the number by hand. Going to a space ignores the phase and plans the whole way there.
+
+Every shop you walk into is remembered for the rest of the run — a shop's stock doesn't change, only its prices do. The **Shops** card lists them nearest first, with what is sold out, what your coins don't cover yet and a **Go** button that plans a route there; hovering a shop on the map shows the same list. Shops you haven't visited are listed too, so you know which ones are still a mystery.
+
+Spaces that appear during the run — Cultists, the Cult Founder, area events after the first boss — show up when the map next loads, even on spaces you have already walked, and the planner treats them as new. Special spaces are worth nothing by default; give them points under **Spaces** if you want routes to pick them up.
+
+Settings you rarely touch sit in tabs under the situation: **Search**, **Miasma** (damage per stage, how much HP a bonus space is worth), **Spaces** (points and moves per space type) and **Data** (loading a saved log, the miasma log).
+
+Without **Recalculate after every move** the route stays on the map while you follow it: the part you've walked fades, and the window says when you've left the route or the miasma has moved in on the rest of it.
+
+It only reads the game's responses and gives advice; you still make every move yourself. The circle model was worked out from one recorded run on one map, so if a forecast misses, export the **Miasma log** from the window and send it in.
+
 ## Pinned items in the Loot Tracker
 
 Right-click any row of loot to pin it to one of the two rows above the list. Pins are kept per raid and travel with your account, so the things you actually farm a raid for stay in front of you instead of somewhere down the Blue Chests column.
@@ -63,6 +84,8 @@ An item you pinned but never got is still shown, as `x0` — "none in 419 blue c
 The same pins appear in every card of the **Favorites** tab, and right-clicking loot there pins to that card's raid.
 
 ## Updating
+
+When a new version is released, the extension's toolbar icon gets a red **NEW** badge, and hovering it shows the version number. The badge stays until you update. Pin the extension to the toolbar (the puzzle-piece menu) so the badge is visible.
 
 The popup shows the installed version at the bottom and checks for a newer one every time you open it. Nothing appears unless there is something to say: a line "New version X available" shows up under the version, and clicking it opens the release page. The icon next to the version re-checks on the spot — the automatic check answers from a cached result for a few hours, the manual one always asks GitHub.
 
